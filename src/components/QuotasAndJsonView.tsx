@@ -1,0 +1,357 @@
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, AlertTriangle, AlertCircle, Copy, Download, Check, Upload } from 'lucide-react';
+import { PLATFORM_LIMITS, PipelineDocument, pipelineSchema } from '../core/schema';
+import { ValidationReport } from '../core/validator';
+import { generateWorkerBundle } from '../core/workerGenerator';
+
+interface QuotasViewProps {
+  pipeline: PipelineDocument;
+  validation: ValidationReport;
+}
+
+export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) => {
+  const { metrics } = validation;
+
+  const liveChecks = [
+    {
+      label: 'حجم سند پایپ‌لاین (ذخیره در KV)',
+      value: `${(metrics.pipelineBytes / 1024).toFixed(2)} KB`,
+      limit: 'سقف ۵ KB متغیر محیطی / ۲۵۶ KB سند',
+      status: metrics.pipelineBytes > PLATFORM_LIMITS.telegram.maxPipelineBytes
+        ? 'error'
+        : metrics.exceedsEnvVarLimit
+          ? 'warn'
+          : 'ok',
+      note: metrics.exceedsEnvVarLimit
+        ? 'بالاتر از ۵ KB است — به‌صورت خودکار در KV با کلید PIPELINE_KEY ذخیره می‌شود.'
+        : 'هم در KV و هم در کش isolate با کمترین هزینه بارگذاری می‌شود.',
+    },
+    {
+      label: 'تخمین زمان CPU هر آپدیت',
+      value: `${metrics.estimatedCpuMs} ms`,
+      limit: 'سقف رایگان کلودفلر: ۱۰ ms',
+      status: metrics.estimatedCpuMs > 8 ? 'warn' : 'ok',
+      note: 'پایپ‌لاین پارس‌شده در scope ماژول کش می‌شود تا CPU صرف پارس تکراری نشود.',
+    },
+    {
+      label: 'سقف زیردرخواست HTTP در یک مسیر',
+      value: `${metrics.maxHttpInPath} از ۵`,
+      limit: 'سقف کل کلودفلر: ۵۰ زیردرخواست',
+      status: metrics.maxHttpInPath > 5 ? 'warn' : 'ok',
+      note: 'فراخوانی KV، D1 و Telegram Bot API نیز در بودجه ۵۰ زیردرخواست حساب می‌شوند.',
+    },
+    {
+      label: 'بیشترین طول callback_data دکمه‌ها',
+      value: `${metrics.maxCallbackBytes} / 64 بایت`,
+      limit: 'محدودیت رسمی تلگرام: ۶۴ بایت UTF-8',
+      status: metrics.maxCallbackBytes > 64 ? 'error' : 'ok',
+      note: 'استفاده از شناسه‌های کوتاه (≤ ۸ کاراکتر) این سقف را تضمین می‌کند.',
+    },
+    {
+      label: 'بیشترین طول متن پیام ثابت',
+      value: `${metrics.maxTextLength} / 4096`,
+      limit: 'متن داینامیک در Runtime تقسیم می‌شود',
+      status: metrics.maxTextLength > 4096 ? 'error' : 'ok',
+      note: 'پیام‌های بلندتر از ۴٬۰۹۶ کاراکتر در زمان اجرا بدون شکستن کلمه تقسیم می‌شوند.',
+    },
+    {
+      label: 'تعداد کل گره‌های جریان',
+      value: `${metrics.nodeCount} / 200`,
+      limit: `سقف گام در آپدیت: ${pipeline.settings.max_steps_per_update}`,
+      status: metrics.nodeCount > 200 ? 'error' : 'ok',
+      note: 'حفاظت در برابر رشد بیش‌ازحد گراف و مصرف حافظه ۱۲۸ MB هر isolate.',
+    },
+  ];
+
+  const cloudflareRows = [
+    ['درخواست‌های Worker', '۱۰۰٬۰۰۰ درخواست/روز (ریست ۰۰:۰۰ UTC)', 'پس از سقف خطای 1027 برمی‌گردد؛ پایش ۷۰٪ و ۹۰٪ ضروری است'],
+    ['زمان CPU هر درخواست', '۱۰ میلی‌ثانیه (رایگان)', 'کش پایپ‌لاین در scope ماژول + سقف سخت گام‌ها'],
+    ['زیردرخواست‌ها (Subrequests)', '۵۰ عدد در هر فراخوانی (۶ اتصال همزمان)', 'حداکثر ۵ فراخوانی HTTP بیرونی پیشنهادی در هر آپدیت'],
+    ['متغیرهای محیطی (Env)', '۶۴ متغیر، هر کدام حداکثر ۵ KB', 'ذخیره Pipeline JSON در KV به‌جای تزریق مستقیم در Env'],
+    ['Workers KV', '۱۰۰٬۰۰۰ خواندن/روز · ۱٬۰۰۰ نوشتن/روز', 'فقط برای خواندن پیکربندی جریان؛ نه وضعیت مکالمه'],
+    ['Cloudflare D1', '۵ میلیون خواندن/روز · ۱۰۰٬۰۰۰ نوشتن/روز', 'مخزن استاندارد وضعیت مکالمه (ask.input و state.set)'],
+    ['تعداد Worker و Cron', '۱۰۰ Worker · ۵ Cron Trigger در هر حساب', 'هم‌تراز با سهمیه پروژه؛ استفاده از یک Cron مشترک در فاز ۲'],
+  ];
+
+  const telegramRows = [
+    ['ارسال به یک چت', '~۱ پیام در ثانیه (خطای 429 با retry_after)', 'توکن‌باکت بر اساس chat_id با صبر دقیق به اندازه retry_after'],
+    ['ارسال به یک گروه', 'حداکثر ۲۰ پیام در دقیقه', 'کلید محدودیت جداگانه (per_group_per_minute: 20)'],
+    ['ارسال کلی (همه چت‌ها)', '~۳۰ پیام در ثانیه (حاشیه امن: ۲۵/ثانیه)', 'ارسال انبوه نیازمند صف و Cron است و خارج از یک Request'],
+    ['طول متن و کپشن', 'متن ۴٬۰۹۶ کاراکتر · کپشن ۱٬۰۲۴ کاراکتر', 'خطای اعتبارسنجی برای متن ثابت + تقسیم خودکار متن داینامیک'],
+    ['داده دکمه شیشه‌ای', 'حداکثر ۶۴ بایت UTF-8 در callback_data', 'الزام شناسه کوتاه گره و بررسی بایتی پیش از استقرار'],
+    ['آپلود و دریافت فایل', 'ارسال ۵۰ MB · دانلود getFile ۲۰ MB', 'استفاده از file_id برای بازارسال فایل‌های حجیم بدون محدودیت'],
+    ['نگهداری آپدیت واکشی‌نشده', 'حداکثر ۲۴ ساعت روی سرور تلگرام', 'هشدار در صورت خطای 1027 یا قطعی طولانی دامنه'],
+  ];
+
+  return (
+    <div className="flex-1 overflow-y-auto bg-[#FAFAFB]">
+      <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">سهمیه‌های پلن رایگان و محافظ‌های فنی</h1>
+          <p className="text-sm text-slate-600 mt-1.5">
+            تطابق زنده پایپ‌لاین «{pipeline.meta.name}» با محدودیت‌های رسمی Cloudflare و Telegram Bot API (بررسی‌شده در{' '}
+            {PLATFORM_LIMITS.auditedDateFa})
+          </p>
+        </div>
+
+        {/* Current Pipeline Live Compliance Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {liveChecks.map((item) => (
+            <div key={item.label} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-600">{item.label}</span>
+                {item.status === 'ok' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : item.status === 'warn' ? (
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                )}
+              </div>
+              <div className="text-xl font-semibold text-slate-900 font-mono tabular-nums" dir="ltr">
+                {item.value}
+              </div>
+              <div className="text-[11px] font-medium text-slate-700">{item.limit}</div>
+              <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
+                {item.note}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Cloudflare Limits Table */}
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">محدودیت‌های رسمی Cloudflare Workers (پلن رایگان)</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-right">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-5 font-medium w-48">منبع</th>
+                  <th className="py-2.5 px-5 font-medium w-64">سقف رسمی پلن رایگان</th>
+                  <th className="py-2.5 px-5 font-medium">اثر بر معماری تلگرافلو</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {cloudflareRows.map(([res, limit, impact]) => (
+                  <tr key={res} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-5 font-semibold text-slate-900">{res}</td>
+                    <td className="py-3 px-5 text-slate-700 tabular-nums">{limit}</td>
+                    <td className="py-3 px-5 text-slate-600 leading-relaxed">{impact}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Telegram Limits Table */}
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">محدودیت‌های رسمی Telegram Bot API</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-right">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-5 font-medium w-48">محدودیت</th>
+                  <th className="py-2.5 px-5 font-medium w-64">مقدار رسمی</th>
+                  <th className="py-2.5 px-5 font-medium">پیاده‌سازی در موتور مفسر</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {telegramRows.map(([res, limit, impact]) => (
+                  <tr key={res} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-5 font-semibold text-slate-900">{res}</td>
+                    <td className="py-3 px-5 text-slate-700 tabular-nums">{limit}</td>
+                    <td className="py-3 px-5 text-slate-600 leading-relaxed">{impact}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface JsonExportViewProps {
+  pipeline: PipelineDocument;
+  onApplyJson: (next: PipelineDocument) => void;
+}
+
+export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onApplyJson }) => {
+  const [subTab, setSubTab] = useState<'pipeline' | 'worker' | 'wrangler'>('pipeline');
+  const [draftJson, setDraftJson] = useState(() => JSON.stringify(pipeline, null, 2));
+  const [jsonError, setJsonError] = useState<string | null>(null);
+  const [appliedMsg, setAppliedMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const bundle = useMemo(
+    () => generateWorkerBundle(pipeline, { embedFallback: true }),
+    [pipeline]
+  );
+
+  // Sync draft when pipeline updates externally
+  React.useEffect(() => {
+    setDraftJson(JSON.stringify(pipeline, null, 2));
+  }, [pipeline]);
+
+  const activeCode =
+    subTab === 'pipeline'
+      ? draftJson
+      : subTab === 'worker'
+        ? bundle.workerJs
+        : bundle.wranglerToml;
+
+  const activeFilename =
+    subTab === 'pipeline' ? 'pipeline.json' : subTab === 'worker' ? 'worker.mjs' : 'wrangler.toml';
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(activeCode);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleDownload = () => {
+    const blob = new Blob([activeCode], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = activeFilename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleApplyPipelineJson = () => {
+    setJsonError(null);
+    setAppliedMsg(null);
+    try {
+      const parsedRaw = JSON.parse(draftJson);
+      const checked = pipelineSchema.safeParse(parsedRaw);
+      if (!checked.success) {
+        setJsonError(checked.error.issues[0]?.message || 'ساختار JSON با اسکیمای 1.0 همخوانی ندارد.');
+        return;
+      }
+      onApplyJson(checked.data);
+      setAppliedMsg('تغییرات JSON با موفقیت روی بوم استودیو اعمال شد (Round-Trip کامل).');
+      window.setTimeout(() => setAppliedMsg(null), 2600);
+    } catch (err) {
+      setJsonError(err instanceof Error ? err.message : 'خطای نحوی در JSON');
+    }
+  };
+
+  return (
+    <div className="flex-1 overflow-y-auto bg-[#FAFAFB]">
+      <div className="max-w-6xl mx-auto px-6 py-8 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">سند استاندارد Pipeline JSON و خروجی Worker</h1>
+            <p className="text-sm text-slate-600 mt-1">
+              منطق ربات به صورت داده خالص (JSON نسخه‌دار) است و توسط یک مفسر ثابت روی Cloudflare Workers اجرا می‌شود.
+            </p>
+          </div>
+          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start">
+            <button
+              type="button"
+              onClick={() => setSubTab('pipeline')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                subTab === 'pipeline' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              pipeline.json (قابل ویرایش)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('worker')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                subTab === 'worker' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              worker.mjs (مفسر ESM)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('wrangler')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                subTab === 'wrangler' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              wrangler.toml
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+            <div className="flex items-center gap-3 text-xs text-slate-600 font-mono" dir="ltr">
+              <span className="font-semibold text-slate-900">{activeFilename}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">build #{bundle.buildHash}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{(new TextEncoder().encode(activeCode).length / 1024).toFixed(1)} KB</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {subTab === 'pipeline' && (
+                <button
+                  type="button"
+                  onClick={handleApplyPipelineJson}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-sky-700 hover:bg-sky-800 rounded-md transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>اعمال روی بوم</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-md transition-colors"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? 'کپی شد' : 'کپی'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-md transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>دانلود فایل</span>
+              </button>
+            </div>
+          </div>
+
+          {jsonError && (
+            <div className="px-5 py-2.5 bg-red-50 border-b border-red-200 text-xs text-red-700">
+              {jsonError}
+            </div>
+          )}
+          {appliedMsg && (
+            <div className="px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-800">
+              {appliedMsg}
+            </div>
+          )}
+
+          {subTab === 'pipeline' ? (
+            <textarea
+              value={draftJson}
+              onChange={(e) => setDraftJson(e.target.value)}
+              spellCheck={false}
+              className="w-full h-[540px] p-5 font-mono text-xs leading-relaxed text-slate-800 bg-white focus:outline-none resize-none"
+              dir="ltr"
+            />
+          ) : (
+            <pre
+              className="w-full h-[540px] p-5 font-mono text-xs leading-relaxed text-slate-800 bg-white overflow-auto"
+              dir="ltr"
+            >
+              {activeCode}
+            </pre>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
