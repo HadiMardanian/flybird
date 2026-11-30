@@ -17,6 +17,7 @@ import {
   History,
   Info,
   LayoutGrid,
+  Map as MapIcon,
   Plus,
   RotateCcw,
   Save,
@@ -41,6 +42,7 @@ import { NodeInspector } from './NodeInspector';
 import { NodeSmartTooltip, type RelativeAnchorRect } from './NodeSmartTooltip';
 
 const TOOLTIP_PREF_KEY = 'teleflow_node_tooltips_v1';
+const MINIMAP_PREF_KEY = 'teleflow_minimap_visible_v1';
 const HOVER_DELAY_MS = 240;
 
 export interface PipelineSnapshot {
@@ -96,6 +98,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
       return true;
     }
   });
+  const [showMiniMap, setShowMiniMap] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(MINIMAP_PREF_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [hoveredTooltip, setHoveredTooltip] = useState<{
     nodeId: string;
     anchorRect: RelativeAnchorRect;
@@ -123,6 +133,36 @@ export const StudioView: React.FC<StudioViewProps> = ({
       clearHoverTooltip();
     }
   }, [tooltipsEnabled, clearHoverTooltip]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MINIMAP_PREF_KEY, String(showMiniMap));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showMiniMap]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.code === 'KeyM' || e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        setShowMiniMap((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -582,7 +622,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             type="button"
             aria-pressed={tooltipsEnabled}
             onClick={() => setTooltipsEnabled((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
               tooltipsEnabled
                 ? 'text-sky-800 bg-sky-50 border-sky-200 hover:bg-sky-100'
                 : 'text-slate-600 bg-white border-slate-200 hover:bg-slate-50'
@@ -591,6 +631,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
           >
             <Info className="w-3.5 h-3.5" aria-hidden="true" />
             <span>راهنمای هاور</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={showMiniMap}
+            onClick={() => setShowMiniMap((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
+              showMiniMap
+                ? 'text-sky-800 bg-sky-50 border-sky-200 hover:bg-sky-100'
+                : 'text-slate-600 bg-white border-slate-200 hover:bg-slate-50'
+            }`}
+            title="نمایش یا مخفی‌سازی نقشه کوچک بوم (کلید میانبر M)"
+          >
+            <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>نقشه کوچک</span>
           </button>
 
           <button
@@ -715,12 +770,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#cbd5e1" />
               <Controls position="bottom-left" />
-              <MiniMap
-                position="bottom-right"
-                nodeStrokeColor="#94a3b8"
-                nodeColor="#f8fafc"
-                maskColor="rgba(241, 245, 249, 0.75)"
-              />
+              {showMiniMap && (
+                <MiniMap
+                  position="bottom-right"
+                  nodeStrokeColor="#94a3b8"
+                  nodeColor="#f8fafc"
+                  maskColor="rgba(241, 245, 249, 0.75)"
+                />
+              )}
             </ReactFlow>
 
             {tooltipsEnabled && hoveredTooltip && hoveredPipelineNode && (
