@@ -30,9 +30,9 @@ import {
 const GITHUB_API = 'https://api.github.com';
 const OAUTH_STATE_COOKIE = 'tf_oauth_state';
 const FLOW_PATH = 'teleflow/pipeline.json';
-const REPO_PATH = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+export const REPO_PATH = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
-class GithubError extends Error {
+export class GithubError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
@@ -56,13 +56,14 @@ interface GithubRepo {
   permissions?: { push?: boolean; admin?: boolean };
 }
 
-interface GithubContent {
+export interface GithubContent {
   content?: string;
   encoding?: string;
   sha?: string;
+  html_url?: string;
 }
 
-async function github<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+export async function github<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${GITHUB_API}${path}`, {
     ...init,
     headers: {
@@ -87,7 +88,7 @@ async function github<T>(token: string, path: string, init: RequestInit = {}): P
 }
 
 /** Maps GitHub failures, and turns a revoked/expired token into a fresh login. */
-const githubFailure = (error: unknown, message: string) =>
+export const githubFailure = (error: unknown, message: string) =>
   error instanceof GithubError && error.status === 401
     ? json(
         {
@@ -99,14 +100,129 @@ const githubFailure = (error: unknown, message: string) =>
       )
     : json({ ok: false, error: message }, 502);
 
-const unauthorized = () =>
+export const unauthorized = () =>
   json(
     { ok: false, code: 'unauthenticated', error: 'برای ادامه باید با گیت‌هاب وارد شوید.' },
     401
   );
 
-async function requireSession(request: Request, env: ApiEnv): Promise<GithubSession | null> {
+export async function requireSession(request: Request, env: ApiEnv): Promise<GithubSession | null> {
   return readSession(request, env);
+}
+
+/** Reads a text file; returns null when the path does not exist. */
+export async function readRepoFile(
+  token: string,
+  repo: string,
+  path: string
+): Promise<{ sha: string; text: string; htmlUrl?: string } | null> {
+  try {
+    const file = await github<GithubContent>(token, `/repos/${repo}/contents/${path}`);
+    return { sha: file.sha ?? '', text: decodeContent(file), htmlUrl: file.html_url };
+  } catch (error) {
+    if (error instanceof GithubError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/** Commits a text file, skipping the commit when the content is unchanged. */
+export async function writeRepoFile(
+  token: string,
+  repo: string,
+  path: string,
+  text: string,
+  message: string
+): Promise<{ sha: string; changed: boolean; htmlUrl: string }> {
+  const existing = await readRepoFile(token, repo, path);
+  if (existing && existing.text === text) {
+    return { sha: existing.sha, changed: false, htmlUrl: existing.htmlUrl ?? '' };
+  }
+
+  const commit = await github<{ content?: { sha?: string; html_url?: string }; commit?: { sha?: string } }>(
+    token,
+    `/repos/${repo}/contents/${path}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        message,
+        content: encodeContent(text),
+        ...(existing?.sha ? { sha: existing.sha } : {}),
+      }),
+    }
+  );
+
+  return {
+    sha: commit.commit?.sha ?? commit.content?.sha ?? '',
+    changed: true,
+    htmlUrl: commit.content?.html_url ?? '',
+  };
+}
+
+/** Encrypts a value with the repository public key and stores it as an Actions secret. */
+export async function storeRepoSecret(
+  token: string,
+  repo: string,
+  name: string,
+  value: string
+): Promise<void> {
+  const publicKey = await github<{ key_id: string; key: string }>(
+    token,
+    `/repos/${repo}/actions/secrets/public-key`
+  );
+  const sealed = sealToPublicKey(new TextEncoder().encode(value), base64ToBytes(publicKey.key));
+  await github(token, `/repos/${repo}/actions/secrets/${name}`, {
+    method: 'PUT',
+    body: JSON.stringify({ encrypted_value: bytesToBase64(sealed), key_id: publicKey.key_id }),
+  });
+}
+
+/** True when the repository already has that Actions secret (values stay unreadable). */
+export async function hasRepoSecret(token: string, repo: string, name: string): Promise<boolean> {
+  try {
+    await github(token, `/repos/${repo}/actions/secrets/${name}`);
+    return true;
+  } catch (error) {
+    if (error instanceof GithubError && error.status === 404) return false;
+    throw error;
+  }
+}
+
+/** Creates or updates an Actions variable (variables, unlike secrets, are readable). */
+export async function setRepoVariable(
+  token: string,
+  repo: string,
+  name: string,
+  value: string
+): Promise<void> {
+  try {
+    await github(token, `/repos/${repo}/actions/variables/${name}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name, value }),
+    });
+  } catch (error) {
+    if (!(error instanceof GithubError && error.status === 404)) throw error;
+    await github(token, `/repos/${repo}/actions/variables`, {
+      method: 'POST',
+      body: JSON.stringify({ name, value }),
+    });
+  }
+}
+
+export async function getRepoVariable(
+  token: string,
+  repo: string,
+  name: string
+): Promise<string | null> {
+  try {
+    const data = await github<{ value?: string }>(
+      token,
+      `/repos/${repo}/actions/variables/${name}`
+    );
+    return data.value ?? null;
+  } catch (error) {
+    if (error instanceof GithubError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 const toRepoSummary = (repo: GithubRepo) => ({
@@ -156,7 +272,8 @@ export async function handleOAuthStart(request: Request, env: ApiEnv) {
   const authorizeUrl = new URL('https://github.com/login/oauth/authorize');
   authorizeUrl.searchParams.set('client_id', clientId);
   authorizeUrl.searchParams.set('redirect_uri', `${callbacksBase(request, env)}/api/auth/github/callback`);
-  authorizeUrl.searchParams.set('scope', 'repo');
+  // `workflow` is required to commit .github/workflows/teleflow-deploy.yml.
+  authorizeUrl.searchParams.set('scope', 'repo workflow');
   authorizeUrl.searchParams.set('state', state);
 
   return redirect(authorizeUrl.toString(), {
@@ -456,21 +573,17 @@ export async function handleCloudflareToken(request: Request, env: ApiEnv) {
   }
 
   try {
-    const publicKey = await github<{ key_id: string; key: string }>(
-      session.token,
-      `/repos/${repo}/actions/secrets/public-key`
-    );
-    const sealed = sealToPublicKey(new TextEncoder().encode(cfToken), base64ToBytes(publicKey.key));
-    const encryptedValue = bytesToBase64(sealed);
-
-    await github(session.token, `/repos/${repo}/actions/secrets/CLOUDFLARE_API_TOKEN`, {
-      method: 'PUT',
-      body: JSON.stringify({ encrypted_value: encryptedValue, key_id: publicKey.key_id }),
-    });
+    await storeRepoSecret(session.token, repo, 'CLOUDFLARE_API_TOKEN', cfToken);
+    // Remember the account id so the Actions deployment does not have to ask.
+    const accountId = accounts.length === 1 ? accounts[0].id : null;
+    if (accountId) {
+      await setRepoVariable(session.token, repo, 'CLOUDFLARE_ACCOUNT_ID', accountId);
+    }
 
     return json({
       ok: true,
       accounts,
+      accountId,
       secret: { name: 'CLOUDFLARE_API_TOKEN', repo },
     });
   } catch (error) {
@@ -484,9 +597,10 @@ export async function handleCloudflareToken(request: Request, env: ApiEnv) {
   }
 }
 
-const encodeContent = (value: string): string => bytesToBase64(new TextEncoder().encode(value));
+export const encodeContent = (value: string): string =>
+  bytesToBase64(new TextEncoder().encode(value));
 
-const decodeContent = (file: GithubContent): string => {
+export const decodeContent = (file: GithubContent): string => {
   const binary = atob((file.content ?? '').replace(/\s/g, ''));
   return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 };

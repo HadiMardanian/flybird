@@ -14,6 +14,7 @@ import {
   handleSession,
   handleTokenLogin,
 } from './github.ts';
+import { handleGithubDeploy, handleGithubDeployStatus } from './githubDeploy.ts';
 import { ApiEnv, json, randomId } from './http.ts';
 
 /**
@@ -571,6 +572,8 @@ const routes: Record<string, Partial<Record<'GET' | 'POST', Handler>>> = {
   '/api/deploy/verify': { POST: handleVerify },
   '/api/deploy/execute': { POST: handleExecute },
   '/api/deploy/health': { POST: handleHealth },
+  '/api/deploy/github': { POST: handleGithubDeploy },
+  '/api/deploy/github/status': { GET: handleGithubDeployStatus },
 };
 
 /** Every path served by the API, used by both entrypoints to route requests. */

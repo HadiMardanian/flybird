@@ -310,6 +310,7 @@ export default function App() {
             pipeline={pipeline}
             validation={validation}
             deployments={deployments}
+            repo={repo}
             onAddDeployment={handleAddDeployment}
             onUpdateDeploymentStatus={handleUpdateDeploymentStatus}
             onGoToStudio={() => setActiveTab('studio')}

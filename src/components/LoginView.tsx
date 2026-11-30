@@ -106,8 +106,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ info, onSignedIn, notice }
             <div className="rounded-[calc(2rem-0.375rem)] bg-[#0A0C12]/90 p-7 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] sm:p-8">
               <h2 className="text-lg font-semibold text-white">ورود به تلگرافلو</h2>
               <p className="mt-1.5 text-[11px] leading-5 text-slate-400">
-                دسترسی <span className="font-mono text-slate-300">repo</span> فقط برای ساخت مخزن،
-                ثبت ورک‌فلو و ذخیره Secret استفاده می‌شود.
+                دسترسی‌های <span className="font-mono text-slate-300">repo</span> و{" "}
+                <span className="font-mono text-slate-300">workflow</span> فقط برای ساخت مخزن، ثبت ورک‌فلو،
+                ذخیره Secret و اجرای استقرار در Actions استفاده می‌شود.
               </p>
 
               {notice && (
@@ -164,12 +165,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ info, onSignedIn, notice }
                     {busy ? 'در حال بررسی توکن...' : 'ورود با توکن'}
                   </button>
                   <a
-                    href="https://github.com/settings/tokens/new?scopes=repo&description=TeleFlow%20Studio"
+                    href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=TeleFlow%20Studio"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-sky-300"
                   >
-                    ساخت توکن با مجوز repo
+                    ساخت توکن با مجوز repo و workflow
                     <ArrowUpRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                   </a>
                   {info.oauthConfigured && (

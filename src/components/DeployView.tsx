@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Circle,
   Download,
   ExternalLink,
+  Github,
   KeyRound,
+  Loader2,
   RefreshCw,
   Rocket,
   RotateCcw,
@@ -14,6 +17,7 @@ import {
 import { PipelineDocument } from '../core/schema';
 import { ValidationReport } from '../core/validator';
 import { computeSimpleHash, generateWorkerBundle } from '../core/workerGenerator';
+import { ActionsDeployState, ApiError, apiGet, apiPost, RepoSummary } from '../lib/api';
 
 export interface DeploymentRecord {
   id: string;
@@ -31,7 +35,7 @@ export interface DeploymentRecord {
 interface DeployStepResult {
   stage: string;
   labelFa: string;
-  status: 'ok' | 'error';
+  status: 'ok' | 'error' | 'running' | 'pending';
   detail: string;
   durationMs: number;
 }
@@ -40,10 +44,27 @@ interface DeployViewProps {
   pipeline: PipelineDocument;
   validation: ValidationReport;
   deployments: DeploymentRecord[];
+  repo: RepoSummary | null;
   onAddDeployment: (rec: DeploymentRecord) => void;
   onUpdateDeploymentStatus: (id: string, status: DeploymentRecord['status']) => void;
   onGoToStudio: () => void;
 }
+
+const stepStatus = (value: string | null): DeployStepResult['status'] => {
+  if (value === 'success') return 'ok';
+  if (value === 'failure' || value === 'cancelled' || value === 'timed_out') return 'error';
+  if (value === 'running' || value === 'in_progress') return 'running';
+  return 'pending';
+};
+
+const toDeploySteps = (state: ActionsDeployState): DeployStepResult[] =>
+  state.steps.map((step) => ({
+    stage: step.name,
+    labelFa: step.name,
+    status: stepStatus(step.status),
+    detail: '',
+    durationMs: step.durationMs,
+  }));
 
 function downloadTextFile(filename: string, content: string) {
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -59,16 +80,22 @@ export const DeployView: React.FC<DeployViewProps> = ({
   pipeline,
   validation,
   deployments,
+  repo,
   onAddDeployment,
   onUpdateDeploymentStatus,
   onGoToStudio,
 }) => {
   const defaultSlug = `tgb-${computeSimpleHash(pipeline.meta.name).slice(0, 6)}`;
   const [mode, setMode] = useState<'dry_run' | 'live'>('dry_run');
+  const [source, setSource] = useState<'actions' | 'manual'>('actions');
   const [scriptName, setScriptName] = useState(defaultSlug);
   const [botToken, setBotToken] = useState('');
   const [cfApiToken, setCfApiToken] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [runUrl, setRunUrl] = useState<string | null>(null);
+  const [reauthRequired, setReauthRequired] = useState(false);
   const [customDomain, setCustomDomain] = useState('');
+  const actionsMode = mode === 'live' && Boolean(repo) && source === 'actions';
   const [verifiedInfo, setVerifiedInfo] = useState<{
     botUsername: string;
     accounts: { id: string; name: string }[];
@@ -108,10 +135,114 @@ export const DeployView: React.FC<DeployViewProps> = ({
     }
   };
 
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  type ActionsContext = Pick<
+    ActionsDeployState,
+    'buildHash' | 'pipelineKey' | 'botUsername' | 'runtimeVersion'
+  >;
+
+  /** Records the deployment once the Actions run reports the deployed URL. */
+  const applyActionsState = (state: ActionsDeployState, context: ActionsContext): boolean => {
+    setSteps(toDeploySteps(state));
+    if (state.runUrl) setRunUrl(state.runUrl);
+    if (state.conclusion !== 'success' || !state.report) return false;
+
+    const report = state.report;
+    onAddDeployment({
+      id: `dep_${report.buildHash}_${state.runId ?? Date.now().toString(36)}`,
+      scriptName: report.scriptName,
+      url: report.workerUrl,
+      buildHash: report.buildHash,
+      pipelineKey: report.pipelineKey,
+      botUsername: report.botUsername,
+      runtimeVersion: context.runtimeVersion ?? '1.0.0',
+      deployedAt: report.deployedAt,
+      mode: 'live',
+      status: 'active_unverified',
+    });
+    return true;
+  };
+
+  const actionsOutcome = (state: ActionsDeployState): string => {
+    if (state.conclusion === 'success') {
+      return 'استقرار انجام شد، اما فایل گزارش در مخزن ثبت نشد (شاید شاخه محافظت‌شده است). نشانی Worker را در لاگ اجرا ببین.';
+    }
+    if (state.conclusion === 'cancelled') return 'اجرای Actions لغو شد.';
+    return 'اجرای Actions ناموفق بود. لاگ‌ها را در تب Actions مخزن ببین.';
+  };
+
+  /** Deploys through the repository workflow, so the Cloudflare token stays a repo secret. */
+  const deployViaActions = async () => {
+    if (!repo) return;
+    try {
+      let state = await apiPost<ActionsDeployState>('/api/deploy/github', {
+        repo: repo.fullName,
+        branch: repo.defaultBranch,
+        scriptName: scriptName.trim().toLowerCase(),
+        botToken: botToken.trim() || undefined,
+        accountId: accountId.trim() || undefined,
+        pipeline,
+      });
+      const context: ActionsContext = {
+        buildHash: state.buildHash,
+        pipelineKey: state.pipelineKey,
+        botUsername: state.botUsername,
+        runtimeVersion: state.runtimeVersion,
+      };
+
+      if (applyActionsState(state, context)) return;
+      if (!state.pending) {
+        setErrorMsg(actionsOutcome(state));
+        return;
+      }
+
+      for (let attempt = 0; attempt < 100 && aliveRef.current; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        state = await apiGet<ActionsDeployState>(
+          `/api/deploy/github/status?repo=${encodeURIComponent(repo.fullName)}&runId=${state.runId ?? ''}`
+        );
+        if (applyActionsState(state, context)) return;
+        if (!state.pending) {
+          setErrorMsg(actionsOutcome(state));
+          return;
+        }
+      }
+      setErrorMsg('اجرای Actions هنوز تمام نشده است؛ نتیجه را از تب Actions مخزن ببین.');
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setErrorMsg(error.message);
+        if (error.code === 'workflow_scope_required' || error.code === 'actions_scope_required') {
+          setReauthRequired(true);
+        }
+      } else {
+        setErrorMsg('استقرار از طریق گیت‌هاب ناموفق بود.');
+      }
+    }
+  };
+
   const handleDeploy = async () => {
     setErrorMsg(null);
     setSteps([]);
+    setRunUrl(null);
+    setReauthRequired(false);
     setDeploying(true);
+
+    if (actionsMode) {
+      try {
+        await deployViaActions();
+      } finally {
+        setDeploying(false);
+      }
+      return;
+    }
+
     try {
       const res = await fetch('/api/deploy/execute', {
         method: 'POST',
@@ -288,10 +419,61 @@ export const DeployView: React.FC<DeployViewProps> = ({
               </div>
             </div>
 
+            {mode === 'live' && repo && (
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs w-fit">
+                <button
+                  type="button"
+                  onClick={() => setSource('actions')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                    source === 'actions' ? 'bg-white text-slate-900 shadow-xs font-medium' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  استقرار با Actions مخزن
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSource('manual')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                    source === 'manual' ? 'bg-white text-slate-900 shadow-xs font-medium' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  استقرار دستی با توکن
+                </button>
+              </div>
+            )}
+
             {mode === 'live' && (
               <div className="space-y-4 pt-4 border-t border-slate-100 text-xs">
+                {actionsMode && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
+                      <span>توکن کلادفلر از secret مخزن خوانده می‌شود</span>
+                    </div>
+                    <p className="text-emerald-900/80 leading-relaxed">
+                      استقرار داخل GitHub Actions مخزن <span className="font-mono" dir="ltr">{repo?.fullName}</span> اجرا می‌شود؛
+                      توکن با نام <span className="font-mono" dir="ltr">CLOUDFLARE_API_TOKEN</span> همان‌جا می‌ماند و دیگر پرسیده نمی‌شود.
+                      برای ساخت فایل <span className="font-mono" dir="ltr">.github/workflows</span> توکن گیت‌هاب باید scope «workflow» داشته باشد.
+                    </p>
+                    <a
+                      href={`https://github.com/${repo?.fullName}/actions/workflows/teleflow-deploy.yml`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 font-medium text-emerald-800 hover:underline"
+                    >
+                      <Github className="w-3.5 h-3.5" />
+                      <span>مشاهده workflow در مخزن</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+
                 <div>
-                  <label htmlFor="dp-bot-token" className="block font-medium text-slate-700 mb-1.5">توکن ربات تلگرام (از BotFather)</label>
+                  <label htmlFor="dp-bot-token" className="block font-medium text-slate-700 mb-1.5">
+                    {actionsMode
+                      ? 'توکن ربات تلگرام (فقط بار اول؛ در مخزن secret می‌شود)'
+                      : 'توکن ربات تلگرام (از BotFather)'}
+                  </label>
                   <input
                     id="dp-bot-token"
                     type="password"
@@ -302,61 +484,87 @@ export const DeployView: React.FC<DeployViewProps> = ({
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-left focus:outline-none focus:border-sky-600"
                     dir="ltr"
                   />
-                </div>
-                <div>
-                  <label htmlFor="dp-cf-token" className="block font-medium text-slate-700 mb-1.5">Cloudflare Scoped API Token</label>
-                  <input
-                    id="dp-cf-token"
-                    type="password"
-                    value={cfApiToken}
-                    onChange={(e) => setCfApiToken(e.target.value)}
-                    placeholder="توکن با مجوز محدود Workers Scripts: Edit"
-                    autoComplete="off"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-left focus:outline-none focus:border-sky-600"
-                    dir="ltr"
-                  />
-                  <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>توکن‌ها هرگز در کد Worker نوشته نمی‌شوند و مستقیم به‌صورت Cloudflare Secrets ثبت می‌گردند.</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={verifying || !botToken.trim() || !cfApiToken.trim()}
-                    onClick={handleVerifyTokens}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>{verifying ? 'در حال بررسی توکن‌ها...' : 'بررسی اعتبار توکن‌ها'}</span>
-                  </button>
-
-                  {verifiedInfo && (
-                    <span role="status" className="text-xs text-emerald-700 font-medium">
-                      تأیید شد: @{verifiedInfo.botUsername} · {verifiedInfo.accounts.length} حساب کلودفلر
-                    </span>
+                  {actionsMode && (
+                    <div className="mt-1.5 text-[11px] text-slate-500">
+                      اگر یک بار ذخیره شده باشد، این کادر را خالی بگذار.
+                    </div>
                   )}
                 </div>
 
-                {verifiedInfo && verifiedInfo.accounts.length > 1 && (
+                {actionsMode ? (
                   <div>
-                    <label htmlFor="dp-account" className="block font-medium text-slate-700 mb-1.5">انتخاب حساب Cloudflare</label>
-                    <select
-                      id="dp-account"
-                      value={verifiedInfo.selectedAccountId}
-                      onChange={(e) =>
-                        setVerifiedInfo({ ...verifiedInfo, selectedAccountId: e.target.value })
-                      }
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
-                    >
-                      {verifiedInfo.accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name} ({a.id.slice(0, 8)}…)
-                        </option>
-                      ))}
-                    </select>
+                    <label htmlFor="dp-account-id" className="block font-medium text-slate-700 mb-1.5">
+                      شناسه حساب Cloudflare (اختیاری)
+                    </label>
+                    <input
+                      id="dp-account-id"
+                      type="text"
+                      value={accountId}
+                      onChange={(e) => setAccountId(e.target.value)}
+                      placeholder="فقط وقتی توکن به چند حساب دسترسی دارد"
+                      autoComplete="off"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-left focus:outline-none focus:border-sky-600"
+                      dir="ltr"
+                    />
                   </div>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="dp-cf-token" className="block font-medium text-slate-700 mb-1.5">Cloudflare Scoped API Token (استقرار دستی)</label>
+                      <input
+                        id="dp-cf-token"
+                        type="password"
+                        value={cfApiToken}
+                        onChange={(e) => setCfApiToken(e.target.value)}
+                        placeholder="توکن با مجوز محدود Workers Scripts: Edit"
+                        autoComplete="off"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-left focus:outline-none focus:border-sky-600"
+                        dir="ltr"
+                      />
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>توکن‌ها هرگز در کد Worker نوشته نمی‌شوند و مستقیم به‌صورت Cloudflare Secrets ثبت می‌گردند.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={verifying || !botToken.trim() || !cfApiToken.trim()}
+                        onClick={handleVerifyTokens}
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>{verifying ? 'در حال بررسی توکن‌ها...' : 'بررسی اعتبار توکن‌ها'}</span>
+                      </button>
+
+                      {verifiedInfo && (
+                        <span role="status" className="text-xs text-emerald-700 font-medium">
+                          تأیید شد: @{verifiedInfo.botUsername} · {verifiedInfo.accounts.length} حساب کلودفلر
+                        </span>
+                      )}
+                    </div>
+
+                    {verifiedInfo && verifiedInfo.accounts.length > 1 && (
+                      <div>
+                        <label htmlFor="dp-account" className="block font-medium text-slate-700 mb-1.5">انتخاب حساب Cloudflare</label>
+                        <select
+                          id="dp-account"
+                          value={verifiedInfo.selectedAccountId}
+                          onChange={(e) =>
+                            setVerifiedInfo({ ...verifiedInfo, selectedAccountId: e.target.value })
+                          }
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
+                        >
+                          {verifiedInfo.accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({a.id.slice(0, 8)}…)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -364,8 +572,45 @@ export const DeployView: React.FC<DeployViewProps> = ({
             {errorMsg && (
               <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{errorMsg}</span>
+                <div className="space-y-2 min-w-0">
+                  <div>{errorMsg}</div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {reauthRequired && (
+                      <a
+                        href="/api/auth/github/start"
+                        className="inline-flex items-center gap-1.5 font-semibold text-red-900 underline"
+                      >
+                        <Github className="w-3.5 h-3.5" />
+                        <span>ورود دوباره با گیت‌هاب و اجازه‌ی workflow</span>
+                      </a>
+                    )}
+                    {runUrl && (
+                      <a
+                        href={runUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 font-medium text-red-900 underline"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>مشاهده لاگ اجرای Actions</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
               </div>
+            )}
+
+            {runUrl && !errorMsg && (
+              <a
+                href={runUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:text-sky-800"
+              >
+                <Github className="w-3.5 h-3.5" />
+                <span>مشاهده اجرای Actions در گیت‌هاب</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             )}
 
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
@@ -378,9 +623,13 @@ export const DeployView: React.FC<DeployViewProps> = ({
                 <Rocket className="w-4 h-4" />
                 <span>
                   {deploying
-                    ? 'در حال اجرای مراحل استقرار...'
+                    ? actionsMode
+                      ? 'اجرای workflow در گیت‌هاب...'
+                      : 'در حال اجرای مراحل استقرار...'
                     : mode === 'live'
-                      ? 'استقرار و اتصال Webhook'
+                      ? actionsMode
+                        ? 'استقرار با secret مخزن'
+                        : 'استقرار و اتصال Webhook'
                       : 'اجرای آزمایشی استقرار'}
                 </span>
               </button>
@@ -404,10 +653,23 @@ export const DeployView: React.FC<DeployViewProps> = ({
                   {steps.map((st, idx) => (
                     <div key={`${st.stage}-${idx}`} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs bg-white">
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                        {st.status === 'ok' && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                        )}
+                        {st.status === 'error' && (
+                          <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
+                        )}
+                        {st.status === 'running' && (
+                          <Loader2 className="w-4 h-4 text-sky-600 mt-0.5 shrink-0 animate-spin" />
+                        )}
+                        {st.status === 'pending' && (
+                          <Circle className="w-4 h-4 text-slate-300 mt-0.5 shrink-0" />
+                        )}
                         <div className="min-w-0">
                           <div className="font-medium text-slate-900">{st.labelFa}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{st.detail}</div>
+                          {st.detail ? (
+                            <div className="text-[11px] text-slate-500 truncate">{st.detail}</div>
+                          ) : null}
                         </div>
                       </div>
                       <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0" dir="ltr">

@@ -47,6 +47,40 @@ export type FlowSyncState =
   | { state: 'saved'; result: FlowSaveResult }
   | { state: 'error'; message: string };
 
+export interface ActionsDeployStep {
+  name: string;
+  status: string;
+  durationMs: number;
+}
+
+export interface ActionsDeployReport {
+  scriptName: string;
+  workerUrl: string;
+  buildHash: string;
+  pipelineKey: string;
+  botUsername: string;
+  deployedAt: string;
+  runId?: string;
+}
+
+/** Response of the Actions deployment and of its status polling endpoint. */
+export interface ActionsDeployState {
+  ok: boolean;
+  status: string;
+  conclusion: string | null;
+  runId?: number;
+  runUrl?: string;
+  runNumber?: number;
+  steps: ActionsDeployStep[];
+  report?: ActionsDeployReport | null;
+  pending: boolean;
+  buildHash?: string;
+  pipelineKey?: string;
+  botUsername?: string;
+  runtimeVersion?: string;
+  error?: string;
+}
+
 export interface CloudflareConnectResult {
   accounts: { id: string; name: string }[];
   secret: { name: string; repo: string };
