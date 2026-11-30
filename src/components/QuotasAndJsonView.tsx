@@ -324,18 +324,19 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
           </div>
 
           {jsonError && (
-            <div className="px-5 py-2.5 bg-red-50 border-b border-red-200 text-xs text-red-700">
+            <div role="alert" className="px-5 py-2.5 bg-red-50 border-b border-red-200 text-xs text-red-700">
               {jsonError}
             </div>
           )}
           {appliedMsg && (
-            <div className="px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-800">
+            <div role="status" className="px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-800">
               {appliedMsg}
             </div>
           )}
 
           {subTab === 'pipeline' ? (
             <textarea
+              aria-label="محتوای pipeline.json"
               value={draftJson}
               onChange={(e) => setDraftJson(e.target.value)}
               spellCheck={false}

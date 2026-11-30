@@ -125,7 +125,7 @@ export const FlowNodeCard: React.FC<NodeProps<FlowNodeType>> = ({ data, selected
               </>
             )}
           </div>
-          <span className="font-mono text-[10px] text-slate-400 shrink-0 tabular-nums" dir="ltr">
+          <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums" dir="ltr">
             {pipelineNode.id}
           </span>
         </div>

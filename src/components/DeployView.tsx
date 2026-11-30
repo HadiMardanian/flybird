@@ -164,6 +164,12 @@ export const DeployView: React.FC<DeployViewProps> = ({
   };
 
   const handleRollback = (dep: DeploymentRecord) => {
+    if (
+      !window.confirm(
+        `بازگشت به نسخه ${dep.buildHash} روی «${dep.scriptName}» انجام شود؟ این کار وضعیت استقرار فعلی را جایگزین می‌کند.`
+      )
+    )
+      return;
     onUpdateDeploymentStatus(dep.id, 'healthy');
     setSteps([
       {
@@ -258,8 +264,9 @@ export const DeployView: React.FC<DeployViewProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1.5">نام اسکریپت Worker</label>
+                <label htmlFor="dp-script-name" className="block font-medium text-slate-700 mb-1.5">نام اسکریپت Worker</label>
                 <input
+                  id="dp-script-name"
                   type="text"
                   value={scriptName}
                   onChange={(e) => setScriptName(e.target.value)}
@@ -268,10 +275,9 @@ export const DeployView: React.FC<DeployViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-700 mb-1.5">
-                  دامنه سفارشی (پیشنهادی برای ایران)
-                </label>
+                <label htmlFor="dp-domain" className="block font-medium text-slate-700 mb-1.5">دامنه سفارشی (پیشنهادی برای ایران)</label>
                 <input
+                  id="dp-domain"
                   type="text"
                   value={customDomain}
                   onChange={(e) => setCustomDomain(e.target.value)}
@@ -285,10 +291,9 @@ export const DeployView: React.FC<DeployViewProps> = ({
             {mode === 'live' && (
               <div className="space-y-4 pt-4 border-t border-slate-100 text-xs">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1.5">
-                    توکن ربات تلگرام (از BotFather)
-                  </label>
+                  <label htmlFor="dp-bot-token" className="block font-medium text-slate-700 mb-1.5">توکن ربات تلگرام (از BotFather)</label>
                   <input
+                    id="dp-bot-token"
                     type="password"
                     value={botToken}
                     onChange={(e) => setBotToken(e.target.value)}
@@ -299,10 +304,9 @@ export const DeployView: React.FC<DeployViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1.5">
-                    Cloudflare Scoped API Token
-                  </label>
+                  <label htmlFor="dp-cf-token" className="block font-medium text-slate-700 mb-1.5">Cloudflare Scoped API Token</label>
                   <input
+                    id="dp-cf-token"
                     type="password"
                     value={cfApiToken}
                     onChange={(e) => setCfApiToken(e.target.value)}
@@ -329,7 +333,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
                   </button>
 
                   {verifiedInfo && (
-                    <span className="text-xs text-emerald-700 font-medium">
+                    <span role="status" className="text-xs text-emerald-700 font-medium">
                       تأیید شد: @{verifiedInfo.botUsername} · {verifiedInfo.accounts.length} حساب کلودفلر
                     </span>
                   )}
@@ -337,8 +341,9 @@ export const DeployView: React.FC<DeployViewProps> = ({
 
                 {verifiedInfo && verifiedInfo.accounts.length > 1 && (
                   <div>
-                    <label className="block font-medium text-slate-700 mb-1.5">انتخاب حساب Cloudflare</label>
+                    <label htmlFor="dp-account" className="block font-medium text-slate-700 mb-1.5">انتخاب حساب Cloudflare</label>
                     <select
+                      id="dp-account"
                       value={verifiedInfo.selectedAccountId}
                       onChange={(e) =>
                         setVerifiedInfo({ ...verifiedInfo, selectedAccountId: e.target.value })
@@ -357,7 +362,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
             )}
 
             {errorMsg && (
-              <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-start gap-2">
+              <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
@@ -405,7 +410,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
                           <div className="text-[11px] text-slate-500 truncate">{st.detail}</div>
                         </div>
                       </div>
-                      <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0" dir="ltr">
+                      <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0" dir="ltr">
                         {st.durationMs}ms
                       </span>
                     </div>
@@ -424,6 +429,8 @@ export const DeployView: React.FC<DeployViewProps> = ({
                 </h2>
                 <button
                   type="button"
+                  aria-expanded={showWizard}
+                  aria-controls="deploy-wizard-steps"
                   onClick={() => setShowWizard((v) => !v)}
                   className="text-xs text-sky-700 hover:underline"
                 >
@@ -431,7 +438,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
                 </button>
               </div>
               {showWizard && (
-                <ol className="space-y-3 text-xs text-slate-600 leading-relaxed list-decimal pr-4">
+                <ol id="deploy-wizard-steps" className="space-y-3 text-xs text-slate-600 leading-relaxed list-decimal pr-4">
                   <li>
                     وارد بخش <span className="font-semibold text-slate-800">My Profile → API Tokens</span> در داشبورد Cloudflare شوید و روی <span className="font-semibold text-slate-800">Create Custom Token</span> کلیک کنید.
                   </li>

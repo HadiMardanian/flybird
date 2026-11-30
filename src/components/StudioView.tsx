@@ -114,6 +114,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   const canvasWrapperRef = useRef<HTMLDivElement | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
+  const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
+  const historyPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const clearHoverTooltip = useCallback(() => {
     if (hoverTimerRef.current !== null) {
@@ -172,6 +174,33 @@ export const StudioView: React.FC<StudioViewProps> = ({
     };
   }, []);
 
+  // Popovers close on Escape and on any click outside their trigger/panel.
+  const popoverOpen = showTemplatesPopover || showHistoryPopover;
+
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const closeAll = () => {
+      setShowTemplatesPopover(false);
+      setShowHistoryPopover(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeAll();
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (templatesPopoverRef.current?.contains(target) || historyPopoverRef.current?.contains(target)) {
+        return;
+      }
+      closeAll();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [popoverOpen]);
+
   const nodeLabelMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const n of pipeline.nodes) {
@@ -180,40 +209,62 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return map;
   }, [pipeline.nodes]);
 
+  const buildTooltipAnchor = useCallback((nodeId: string, targetEl: HTMLElement) => {
+    const container = canvasWrapperRef.current;
+    if (!container) return null;
+    const containerRect = container.getBoundingClientRect();
+    const nodeRect = targetEl.getBoundingClientRect();
+    const anchorRect: RelativeAnchorRect = {
+      left: nodeRect.left - containerRect.left,
+      top: nodeRect.top - containerRect.top,
+      width: nodeRect.width,
+      height: nodeRect.height,
+    };
+    return {
+      nodeId,
+      anchorRect,
+      containerSize: { width: containerRect.width, height: containerRect.height },
+    };
+  }, []);
+
   const handleNodeMouseEnter = useCallback(
     (evt: React.MouseEvent, node: FlowNodeType) => {
       if (!tooltipsEnabled) return;
-      const container = canvasWrapperRef.current;
-      const targetEl = evt.currentTarget as HTMLElement | null;
-      if (!container || !targetEl) return;
+      const anchor = buildTooltipAnchor(node.id, evt.currentTarget as HTMLElement);
+      if (!anchor) return;
 
       if (hoverTimerRef.current !== null) {
         window.clearTimeout(hoverTimerRef.current);
       }
 
-      const containerRect = container.getBoundingClientRect();
-      const nodeRect = targetEl.getBoundingClientRect();
-      const anchorRect: RelativeAnchorRect = {
-        left: nodeRect.left - containerRect.left,
-        top: nodeRect.top - containerRect.top,
-        width: nodeRect.width,
-        height: nodeRect.height,
-      };
-      const containerSize = {
-        width: containerRect.width,
-        height: containerRect.height,
-      };
-
       hoverTimerRef.current = window.setTimeout(() => {
-        setHoveredTooltip({
-          nodeId: node.id,
-          anchorRect,
-          containerSize,
-        });
+        setHoveredTooltip(anchor);
         hoverTimerRef.current = null;
       }, HOVER_DELAY_MS);
     },
-    [tooltipsEnabled]
+    [buildTooltipAnchor, tooltipsEnabled]
+  );
+
+  // Keyboard parity: tabbing to a node shows the same tooltip as hovering it.
+  const handleNodeFocus = useCallback(
+    (evt: React.FocusEvent<HTMLDivElement>) => {
+      if (!tooltipsEnabled) return;
+      const nodeEl = (evt.target as Element).closest('.react-flow__node') as HTMLElement | null;
+      const nodeId = nodeEl?.dataset.id;
+      if (!nodeEl || !nodeId) return;
+      const anchor = buildTooltipAnchor(nodeId, nodeEl);
+      if (anchor) setHoveredTooltip(anchor);
+    },
+    [buildTooltipAnchor, tooltipsEnabled]
+  );
+
+  const handleNodeBlur = useCallback(
+    (evt: React.FocusEvent<HTMLDivElement>) => {
+      const next = evt.relatedTarget;
+      if (next instanceof Element && next.closest('.react-flow__node')) return;
+      clearHoverTooltip();
+    },
+    [clearHoverTooltip]
   );
 
   const hoveredPipelineNode = useMemo(() => {
@@ -530,9 +581,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <div className="h-4 w-px bg-slate-200" aria-hidden="true" />
 
           {/* Template Picker */}
-          <div className="relative">
+          <div ref={templatesPopoverRef} className="relative">
             <button
               type="button"
+              aria-expanded={showTemplatesPopover}
+              aria-controls="studio-templates-popover"
               onClick={() => {
                 setShowTemplatesPopover((v) => !v);
                 setShowHistoryPopover(false);
@@ -543,7 +596,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <span>قالب‌های فارسی</span>
             </button>
             {showTemplatesPopover && (
-              <div className="absolute right-0 mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1">
+              <div
+                id="studio-templates-popover"
+                role="group"
+                aria-label="قالب‌های آماده"
+                className="absolute right-0 mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1"
+              >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-500 border-b border-slate-100">
                   انتخاب قالب آماده (جایگزینی روی بوم)
                 </div>
@@ -570,9 +628,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
 
           {/* Version History Popover */}
-          <div className="relative">
+          <div ref={historyPopoverRef} className="relative">
             <button
               type="button"
+              aria-expanded={showHistoryPopover}
+              aria-controls="studio-history-popover"
               onClick={() => {
                 setShowHistoryPopover((v) => !v);
                 setShowTemplatesPopover(false);
@@ -583,7 +643,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <span className="tabular-nums">نسخه‌ها ({snapshots.length})</span>
             </button>
             {showHistoryPopover && (
-              <div className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1">
+              <div
+                id="studio-history-popover"
+                role="group"
+                aria-label="تاریخچه نسخه‌ها"
+                className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1"
+              >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-500 border-b border-slate-100">
                   تاریخچه نسخه‌های پایپ‌لاین
                 </div>
@@ -592,13 +657,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <div key={snap.version} className="p-2 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <div className="font-medium text-slate-800 truncate">{snap.note}</div>
-                        <div className="text-[10px] text-slate-500 font-mono tabular-nums" dir="ltr">
+                        <div className="text-[11px] text-slate-500 font-mono tabular-nums" dir="ltr">
                           #{snap.hash} · {snap.savedAt}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
+                          if (
+                            !window.confirm(
+                              `بازگردانی «${snap.note}» جایگزین وضعیت فعلی بوم شود؟ تغییرات ذخیره‌نشده از بین می‌رود.`
+                            )
+                          )
+                            return;
                           onRestoreSnapshot(snap.version);
                           setShowHistoryPopover(false);
                         }}
@@ -617,7 +688,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Right Controls: Tooltip Toggle, Auto-layout, Save Snapshot, Validation Toggle */}
         <div className="flex items-center gap-2 shrink-0">
-          {saveToast && <span className="text-xs text-emerald-700 font-medium">{saveToast}</span>}
+          <span role="status" className="text-xs text-emerald-700 font-medium">{saveToast}</span>
           <button
             type="button"
             aria-pressed={tooltipsEnabled}
@@ -743,7 +814,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Center Canvas + Bottom Validation Drawer */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#FAFAFB] relative">
-          <div ref={canvasWrapperRef} className="flex-1 min-h-0 relative" dir="ltr">
+          <div
+            ref={canvasWrapperRef}
+            className="flex-1 min-h-0 relative"
+            dir="ltr"
+            onFocus={handleNodeFocus}
+            onBlur={handleNodeBlur}
+          >
             <ReactFlow
               nodes={flowNodes}
               edges={flowEdges}

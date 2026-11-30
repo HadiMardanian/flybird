@@ -145,7 +145,7 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
               </>
             )}
           </div>
-          <span className="font-mono text-[10px] text-slate-500 tabular-nums shrink-0" dir="ltr">
+          <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0" dir="ltr">
             {node.id}
           </span>
         </div>
@@ -164,13 +164,13 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
                 <span className="text-xs font-semibold text-slate-800 truncate">
                   {param.labelFa}
                 </span>
-                <span className="font-mono text-[10px] text-slate-400 shrink-0" dir="ltr">
+                <span className="font-mono text-[11px] text-slate-500 shrink-0" dir="ltr">
                   {param.key}
                 </span>
               </div>
               {param.meta && (
                 <span
-                  className={`font-mono text-[10px] tabular-nums shrink-0 ${
+                  className={`font-mono text-[11px] tabular-nums shrink-0 ${
                     param.status === 'error'
                       ? 'text-red-600 font-semibold'
                       : param.status === 'warning'
@@ -188,7 +188,7 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
             <div
               className={`text-xs leading-relaxed break-words ${
                 param.isUnset
-                  ? 'text-slate-400 italic'
+                  ? 'text-slate-500 italic'
                   : param.status === 'error'
                     ? 'text-red-700 font-medium'
                     : param.status === 'warning'
@@ -225,7 +225,7 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
               </div>
             ))}
             {errorIssues.length + warningIssues.length > 4 && (
-              <div className="text-[10px] text-slate-500 tabular-nums">
+              <div className="text-[11px] text-slate-500 tabular-nums">
                 + {errorIssues.length + warningIssues.length - 4} مورد دیگر در گزارش اعتبارسنجی
               </div>
             )}

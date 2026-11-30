@@ -214,8 +214,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ pipeline }) => {
                 >
                   <div>{msg.text}</div>
                   <div
-                    className={`mt-1.5 flex items-center justify-end gap-2 text-[10px] tabular-nums ${
-                      msg.sender === 'user' ? 'text-sky-100' : 'text-slate-400'
+                    className={`mt-1.5 flex items-center justify-end gap-2 text-[11px] tabular-nums ${
+                      msg.sender === 'user' ? 'text-sky-100' : 'text-slate-500'
                     }`}
                   >
                     {msg.edited && <span>ویرایش‌شده</span>}
@@ -298,9 +298,10 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ pipeline }) => {
           <form onSubmit={handleSend} className="flex items-center gap-2">
             <input
               type="text"
+              aria-label="پیام یا دستور تلگرام"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="پیام یا دستور تلگرام را بنویسید..."
+              placeholder="پیام یا دستور تلگرام را بنویسید…"
               className="flex-1 px-3.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:bg-white focus:border-sky-600"
             />
             <button

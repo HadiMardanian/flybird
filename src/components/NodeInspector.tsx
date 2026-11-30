@@ -55,8 +55,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
         <div className="p-4 space-y-5 text-xs">
           <div>
-            <label className="block font-medium text-slate-700 mb-1.5">نام پروژه ربات</label>
+            <label htmlFor="pi-project-name" className="block font-medium text-slate-700 mb-1.5">نام پروژه ربات</label>
             <input
+              id="pi-project-name"
               type="text"
               value={pipeline.meta.name}
               onChange={(e) =>
@@ -70,8 +71,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
           </div>
 
           <div>
-            <label className="block font-medium text-slate-700 mb-1.5">گره پاسخ پیش‌فرض (Fallback)</label>
+            <label htmlFor="pi-fallback" className="block font-medium text-slate-700 mb-1.5">گره پاسخ پیش‌فرض (Fallback)</label>
             <select
+              id="pi-fallback"
               value={pipeline.settings.fallback_node ?? ''}
               onChange={(e) =>
                 onUpdatePipelineMeta((doc) => ({
@@ -94,8 +96,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
             <h3 className="font-semibold text-slate-800">محافظ‌های اجرایی Worker</h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-600 mb-1">سقف گام در آپدیت</label>
+                <label htmlFor="pi-max-steps" className="block text-slate-600 mb-1">سقف گام در آپدیت</label>
                 <input
+                  id="pi-max-steps"
                   type="number"
                   min={1}
                   max={100}
@@ -114,8 +117,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-600 mb-1">اعتبار وضعیت (ثانیه)</label>
+                <label htmlFor="pi-state-ttl" className="block text-slate-600 mb-1">اعتبار وضعیت (ثانیه)</label>
                 <input
+                  id="pi-state-ttl"
                   type="number"
                   min={60}
                   value={pipeline.settings.state_ttl_seconds}
@@ -139,8 +143,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
             <h3 className="font-semibold text-slate-800">محدودیت نرخ سه‌سطحی تلگرام</h3>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-slate-600 mb-1">چت/ثانیه</label>
+                <label htmlFor="pi-rl-chat" className="block text-slate-600 mb-1">چت/ثانیه</label>
                 <input
+                  id="pi-rl-chat"
                   type="number"
                   step={0.5}
                   min={0.5}
@@ -163,8 +168,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-600 mb-1">گروه/دقیقه</label>
+                <label htmlFor="pi-rl-group" className="block text-slate-600 mb-1">گروه/دقیقه</label>
                 <input
+                  id="pi-rl-group"
                   type="number"
                   min={1}
                   max={20}
@@ -186,8 +192,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-600 mb-1">کلی/ثانیه</label>
+                <label htmlFor="pi-rl-global" className="block text-slate-600 mb-1">کلی/ثانیه</label>
                 <input
+                  id="pi-rl-global"
                   type="number"
                   min={1}
                   max={30}
@@ -274,9 +281,18 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         </div>
         <button
           type="button"
-          onClick={() => onDeleteNode(node.id)}
-          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
-          title="حذف این گره"
+          onClick={() => {
+            if (
+              !window.confirm(
+                `گره «${node.label || node.id}» حذف شود؟ این کار قابل بازگشت نیست.`
+              )
+            )
+              return;
+            onDeleteNode(node.id);
+          }}
+          disabled={pipeline.nodes.length <= 1}
+          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+          title={pipeline.nodes.length <= 1 ? 'حداقل یک گره باید روی بوم بماند' : 'حذف این گره'}
           aria-label="حذف گره"
         >
           <Trash2 className="w-4 h-4" />
@@ -308,8 +324,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         {/* Core Identity */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block font-medium text-slate-700 mb-1">عنوان گره</label>
+            <label htmlFor="ni-label" className="block font-medium text-slate-700 mb-1">عنوان گره</label>
             <input
+              id="ni-label"
               type="text"
               value={node.label ?? ''}
               onChange={(e) => onUpdateNode(node.id, (n) => ({ ...n, label: e.target.value }))}
@@ -317,8 +334,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
             />
           </div>
           <div>
-            <label className="block font-medium text-slate-700 mb-1">شناسه کوتاه (ID)</label>
+            <label htmlFor="ni-id" className="block font-medium text-slate-700 mb-1">شناسه کوتاه (ID)</label>
             <input
+              id="ni-id"
               type="text"
               defaultValue={node.id}
               key={node.id}
@@ -331,7 +349,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
               className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-left text-slate-900 focus:outline-none focus:border-sky-600"
               dir="ltr"
             />
-            <div className="text-[10px] text-slate-500 mt-1 tabular-nums">
+            <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
               طول goto:{node.id} = {utf8ByteLength(`goto:${node.id}`)} / 64 بایت
             </div>
           </div>
@@ -340,8 +358,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         {/* Type-specific Configs */}
         {node.type === 'trigger.command' && (
           <div>
-            <label className="block font-medium text-slate-700 mb-1">دستور تلگرام</label>
+            <label htmlFor="ni-command" className="block font-medium text-slate-700 mb-1">دستور تلگرام</label>
             <input
+              id="ni-command"
               type="text"
               value={String(node.config.command ?? '/start')}
               onChange={(e) => updateConfig({ command: e.target.value })}
@@ -355,8 +374,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         {node.type === 'trigger.message' && (
           <div className="space-y-3">
             <div>
-              <label className="block font-medium text-slate-700 mb-1">نوع تطابق پیام</label>
+              <label htmlFor="ni-match" className="block font-medium text-slate-700 mb-1">نوع تطابق پیام</label>
               <select
+                id="ni-match"
                 value={String(node.config.match ?? 'any')}
                 onChange={(e) => updateConfig({ match: e.target.value })}
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
@@ -368,8 +388,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
             </div>
             {node.config.match !== 'any' && (
               <div>
-                <label className="block font-medium text-slate-700 mb-1">الگو یا کلیدواژه</label>
+                <label htmlFor="ni-pattern" className="block font-medium text-slate-700 mb-1">الگو یا کلیدواژه</label>
                 <input
+                  id="ni-pattern"
                   type="text"
                   value={String(node.config.pattern ?? '')}
                   onChange={(e) => updateConfig({ pattern: e.target.value })}
@@ -382,8 +403,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
         {node.type === 'trigger.callback' && (
           <div>
-            <label className="block font-medium text-slate-700 mb-1">پیشوند callback_data</label>
+            <label htmlFor="ni-callback-prefix" className="block font-medium text-slate-700 mb-1">پیشوند callback_data</label>
             <input
+              id="ni-callback-prefix"
               type="text"
               value={String(node.config.data_prefix ?? '')}
               onChange={(e) => updateConfig({ data_prefix: e.target.value })}
@@ -398,7 +420,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-medium text-slate-700">متن پیام</label>
+                <label htmlFor="ni-text" className="font-medium text-slate-700">متن پیام</label>
                 <span
                   className={`font-mono text-[11px] tabular-nums ${
                     String(node.config.text ?? '').length > PLATFORM_LIMITS.telegram.maxTextChars
@@ -410,6 +432,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 </span>
               </div>
               <textarea
+                id="ni-text"
                 rows={4}
                 value={String(node.config.text ?? '')}
                 onChange={(e) => updateConfig({ text: e.target.value })}
@@ -421,7 +444,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                     key={v}
                     type="button"
                     onClick={() => updateConfig({ text: `${String(node.config.text ?? '')} ${v}` })}
-                    className="px-1.5 py-0.5 text-[10px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 rounded transition-colors"
+                    className="px-1.5 py-0.5 text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 rounded transition-colors"
                     dir="ltr"
                   >
                     {v}
@@ -467,6 +490,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                             <div className="flex items-center gap-1.5">
                               <input
                                 type="text"
+                                aria-label="متن دکمه"
                                 value={btn.text}
                                 onChange={(e) => updateButton(rIdx, cIdx, { text: e.target.value })}
                                 placeholder="متن دکمه"
@@ -483,6 +507,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                             </div>
                             <div className="flex items-center gap-1.5">
                               <select
+                                aria-label="نوع عملکرد دکمه"
                                 value={btn.action}
                                 onChange={(e) =>
                                   updateButton(rIdx, cIdx, {
@@ -496,6 +521,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                               </select>
                               {btn.action === 'goto' ? (
                                 <select
+                                  aria-label="گره مقصد دکمه"
                                   value={btn.target ?? ''}
                                   onChange={(e) => updateButton(rIdx, cIdx, { target: e.target.value })}
                                   className="flex-1 px-2 py-1 bg-white border border-slate-300 rounded text-[11px]"
@@ -510,6 +536,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                               ) : (
                                 <input
                                   type="url"
+                                  aria-label="نشانی لینک دکمه"
                                   value={btn.url ?? ''}
                                   onChange={(e) => updateButton(rIdx, cIdx, { url: e.target.value })}
                                   placeholder="https://example.com"
@@ -520,7 +547,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                             </div>
                             {btn.action === 'goto' && (
                               <div
-                                className={`text-[10px] font-mono tabular-nums ${
+                                className={`text-[11px] font-mono tabular-nums ${
                                   cbBytes > 64 ? 'text-red-600 font-semibold' : 'text-slate-500'
                                 }`}
                                 dir="ltr"
@@ -542,8 +569,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         {node.type === 'ask.input' && (
           <div className="space-y-3">
             <div>
-              <label className="block font-medium text-slate-700 mb-1">متن پرسش از کاربر</label>
+              <label htmlFor="ni-prompt" className="block font-medium text-slate-700 mb-1">متن پرسش از کاربر</label>
               <textarea
+                id="ni-prompt"
                 rows={3}
                 value={String(node.config.prompt ?? '')}
                 onChange={(e) => updateConfig({ prompt: e.target.value })}
@@ -551,8 +579,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-700 mb-1">نام متغیر ذخیره پاسخ (var.*)</label>
+              <label htmlFor="ni-save-as" className="block font-medium text-slate-700 mb-1">نام متغیر ذخیره پاسخ (var.*)</label>
               <input
+                id="ni-save-as"
                 type="text"
                 value={String(node.config.save_as ?? 'user_reply')}
                 onChange={(e) => updateConfig({ save_as: e.target.value })}
@@ -588,6 +617,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <input
                       type="text"
+                      aria-label="برچسب شاخه"
                       value={c.label ?? ''}
                       onChange={(e) =>
                         updateSwitchCases(
@@ -610,6 +640,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                   </div>
                   <input
                     type="text"
+                    aria-label="شرط شاخه (DSL)"
                     value={c.when}
                     onChange={(e) =>
                       updateSwitchCases(
@@ -625,6 +656,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                   />
                   {!syntax.valid && <div className="text-[11px] text-red-600">{syntax.error}</div>}
                   <select
+                    aria-label="گره مقصد شرط"
                     value={c.to}
                     onChange={(e) =>
                       updateSwitchCases(
@@ -654,8 +686,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">متد</label>
+                <label htmlFor="ni-method" className="block font-medium text-slate-700 mb-1">متد</label>
                 <select
+                  id="ni-method"
                   value={String(node.config.method ?? 'POST')}
                   onChange={(e) => updateConfig({ method: e.target.value })}
                   className="w-full px-2 py-1.5 border border-slate-300 rounded-lg font-mono bg-white"
@@ -669,8 +702,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="block font-medium text-slate-700 mb-1">ذخیره پاسخ در (var.*)</label>
+                <label htmlFor="ni-http-save-as" className="block font-medium text-slate-700 mb-1">ذخیره پاسخ در (var.*)</label>
                 <input
+                  id="ni-http-save-as"
                   type="text"
                   value={String(node.config.save_as ?? 'api_res')}
                   onChange={(e) => updateConfig({ save_as: e.target.value })}
@@ -680,8 +714,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
               </div>
             </div>
             <div>
-              <label className="block font-medium text-slate-700 mb-1">نشانی وب‌سرویس (URL)</label>
+              <label htmlFor="ni-url" className="block font-medium text-slate-700 mb-1">نشانی وب‌سرویس (URL)</label>
               <input
+                id="ni-url"
                 type="url"
                 value={String(node.config.url ?? '')}
                 onChange={(e) => updateConfig({ url: e.target.value })}
@@ -704,10 +739,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
               })()}
             </div>
             <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                پاسخ آزمایشی برای شبیه‌ساز (JSON)
-              </label>
+              <label htmlFor="ni-mock" className="block font-medium text-slate-700 mb-1">پاسخ آزمایشی برای شبیه‌ساز (JSON)</label>
               <textarea
+                id="ni-mock"
                 rows={3}
                 defaultValue={JSON.stringify(node.config.mock_response ?? { ok: true }, null, 2)}
                 key={`${node.id}-mock`}
@@ -729,8 +763,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         {(node.type === 'transform.set' || node.type === 'state.set') && (
           <div className="space-y-3">
             <div>
-              <label className="block font-medium text-slate-700 mb-1">نام کلید</label>
+              <label htmlFor="ni-key" className="block font-medium text-slate-700 mb-1">نام کلید</label>
               <input
+                id="ni-key"
                 type="text"
                 value={String(node.config.key ?? '')}
                 onChange={(e) => updateConfig({ key: e.target.value })}
@@ -739,8 +774,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-700 mb-1">مقدار (پشتیبانی از {'{{...}}'})</label>
+              <label htmlFor="ni-value" className="block font-medium text-slate-700 mb-1">مقدار (پشتیبانی از {'{{...}}'})</label>
               <input
+                id="ni-value"
                 type="text"
                 value={String(node.config.value ?? '')}
                 onChange={(e) => updateConfig({ value: e.target.value })}
@@ -752,8 +788,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
         {node.type === 'logic.delay' && (
           <div>
-            <label className="block font-medium text-slate-700 mb-1">مدت تأخیر (میلی‌ثانیه)</label>
+            <label htmlFor="ni-delay" className="block font-medium text-slate-700 mb-1">مدت تأخیر (میلی‌ثانیه)</label>
             <input
+              id="ni-delay"
               type="number"
               min={0}
               max={5000}
@@ -769,10 +806,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         {/* Next Node Connection */}
         {node.type !== 'end' && (
           <div className="pt-3 border-t border-slate-100">
-            <label className="block font-medium text-slate-700 mb-1">
-              {node.type === 'logic.switch' ? 'گره پیش‌فرض (در صورت عدم تطابق)' : 'گره بعدی (next)'}
-            </label>
+            <label htmlFor="ni-next" className="block font-medium text-slate-700 mb-1">{node.type === 'logic.switch' ? 'گره پیش‌فرض (در صورت عدم تطابق)' : 'گره بعدی (next)'}</label>
             <select
+              id="ni-next"
               value={node.next ?? ''}
               onChange={(e) =>
                 onUpdateNode(node.id, (n) => ({ ...n, next: e.target.value || null }))
