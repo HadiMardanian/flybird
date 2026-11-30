@@ -78,7 +78,7 @@ function renderSummary(node: PipelineNode): string {
   }
 }
 
-export const FlowNodeCard: React.FC<NodeProps<FlowNodeType>> = ({ data, selected }) => {
+export const FlowNodeCard: React.FC<NodeProps<FlowNodeType>> = React.memo(({ data, selected }) => {
   const { pipelineNode, issues, isFallback, isHighlighted } = data;
   const catalog = getCatalogEntry(pipelineNode.type);
   const Icon = getNodeIcon(pipelineNode.type);
@@ -183,4 +183,5 @@ export const FlowNodeCard: React.FC<NodeProps<FlowNodeType>> = ({ data, selected
       )}
     </div>
   );
-};
+});
+FlowNodeCard.displayName = 'FlowNodeCard';

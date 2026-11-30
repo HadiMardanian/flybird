@@ -67,6 +67,9 @@ const nodeTypes = {
   pipelineNode: FlowNodeCard,
 };
 
+const FIT_VIEW_OPTIONS = { padding: 0.22 };
+const PRO_OPTIONS = { hideAttribution: true };
+
 const CATEGORY_ORDER: { key: NodeCategory; label: string }[] = [
   { key: 'trigger', label: 'شروع‌کننده‌ها' },
   { key: 'messaging', label: 'پیام‌رسانی و منو' },
@@ -816,7 +819,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <div className="flex-1 flex flex-col min-w-0 bg-[#FAFAFB] relative">
           <div
             ref={canvasWrapperRef}
-            className="flex-1 min-h-0 relative"
+            className="flex-1 min-h-0 relative overflow-hidden"
             dir="ltr"
             onFocus={handleNodeFocus}
             onBlur={handleNodeBlur}
@@ -840,10 +843,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
               onNodeDragStart={clearHoverTooltip}
               onMoveStart={clearHoverTooltip}
               fitView
-              fitViewOptions={{ padding: 0.22 }}
+              fitViewOptions={FIT_VIEW_OPTIONS}
               minZoom={0.35}
               maxZoom={1.5}
-              proOptions={{ hideAttribution: true }}
+              proOptions={PRO_OPTIONS}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#cbd5e1" />
               <Controls position="bottom-left" />
