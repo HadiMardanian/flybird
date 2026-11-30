@@ -29,14 +29,21 @@ export interface GithubSession {
 }
 
 const encoder = new TextEncoder();
-const fallbackSecret = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+
+/**
+ * Generated on first use: a Worker may not draw random values at module scope,
+ * so this has to stay lazy or the whole worker fails to start.
+ */
+let fallbackSecret: string | null = null;
+const ephemeralSecret = (): string =>
+  (fallbackSecret ??= bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32))));
 
 export const sessionSecretConfigured = (env: ApiEnv): boolean =>
   Boolean(envString(env, 'SESSION_SECRET') || envString(env, 'GITHUB_CLIENT_SECRET'));
 
 async function encryptionKey(env: ApiEnv): Promise<CryptoKey> {
   const secret =
-    envString(env, 'SESSION_SECRET') ?? envString(env, 'GITHUB_CLIENT_SECRET') ?? fallbackSecret;
+    envString(env, 'SESSION_SECRET') ?? envString(env, 'GITHUB_CLIENT_SECRET') ?? ephemeralSecret();
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(secret));
   return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
