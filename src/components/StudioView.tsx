@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   Background,
@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   History,
+  Info,
   LayoutGrid,
   Plus,
   RotateCcw,
@@ -37,6 +38,10 @@ import { PERSIAN_TEMPLATES } from '../core/templates';
 import { ValidationReport } from '../core/validator';
 import { FlowNodeCard, type FlowNodeType } from './FlowNodeCard';
 import { NodeInspector } from './NodeInspector';
+import { NodeSmartTooltip, type RelativeAnchorRect } from './NodeSmartTooltip';
+
+const TOOLTIP_PREF_KEY = 'teleflow_node_tooltips_v1';
+const HOVER_DELAY_MS = 240;
 
 export interface PipelineSnapshot {
   version: number;
@@ -83,6 +88,98 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [showHistoryPopover, setShowHistoryPopover] = useState(false);
   const [showTemplatesPopover, setShowTemplatesPopover] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [tooltipsEnabled, setTooltipsEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(TOOLTIP_PREF_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [hoveredTooltip, setHoveredTooltip] = useState<{
+    nodeId: string;
+    anchorRect: RelativeAnchorRect;
+    containerSize: { width: number; height: number };
+  } | null>(null);
+
+  const canvasWrapperRef = useRef<HTMLDivElement | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const clearHoverTooltip = useCallback(() => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setHoveredTooltip(null);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TOOLTIP_PREF_KEY, String(tooltipsEnabled));
+    } catch {
+      // ignore storage errors
+    }
+    if (!tooltipsEnabled) {
+      clearHoverTooltip();
+    }
+  }, [tooltipsEnabled, clearHoverTooltip]);
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+    };
+  }, []);
+
+  const nodeLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const n of pipeline.nodes) {
+      map.set(n.id, n.label || getCatalogEntry(n.type).defaultLabel);
+    }
+    return map;
+  }, [pipeline.nodes]);
+
+  const handleNodeMouseEnter = useCallback(
+    (evt: React.MouseEvent, node: FlowNodeType) => {
+      if (!tooltipsEnabled) return;
+      const container = canvasWrapperRef.current;
+      const targetEl = evt.currentTarget as HTMLElement | null;
+      if (!container || !targetEl) return;
+
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+
+      const containerRect = container.getBoundingClientRect();
+      const nodeRect = targetEl.getBoundingClientRect();
+      const anchorRect: RelativeAnchorRect = {
+        left: nodeRect.left - containerRect.left,
+        top: nodeRect.top - containerRect.top,
+        width: nodeRect.width,
+        height: nodeRect.height,
+      };
+      const containerSize = {
+        width: containerRect.width,
+        height: containerRect.height,
+      };
+
+      hoverTimerRef.current = window.setTimeout(() => {
+        setHoveredTooltip({
+          nodeId: node.id,
+          anchorRect,
+          containerSize,
+        });
+        hoverTimerRef.current = null;
+      }, HOVER_DELAY_MS);
+    },
+    [tooltipsEnabled]
+  );
+
+  const hoveredPipelineNode = useMemo(() => {
+    if (!hoveredTooltip) return null;
+    return pipeline.nodes.find((n) => n.id === hoveredTooltip.nodeId) ?? null;
+  }, [hoveredTooltip, pipeline.nodes]);
 
   const flowNodes: FlowNodeType[] = useMemo(() => {
     return pipeline.nodes.map((node, index) => ({
@@ -478,9 +575,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         </div>
 
-        {/* Right Controls: Auto-layout, Save Snapshot, Validation Toggle */}
+        {/* Right Controls: Tooltip Toggle, Auto-layout, Save Snapshot, Validation Toggle */}
         <div className="flex items-center gap-2 shrink-0">
           {saveToast && <span className="text-xs text-emerald-700 font-medium">{saveToast}</span>}
+          <button
+            type="button"
+            aria-pressed={tooltipsEnabled}
+            onClick={() => setTooltipsEnabled((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+              tooltipsEnabled
+                ? 'text-sky-800 bg-sky-50 border-sky-200 hover:bg-sky-100'
+                : 'text-slate-600 bg-white border-slate-200 hover:bg-slate-50'
+            }`}
+            title="فعال یا غیرفعال‌سازی نمایش Tooltip هوشمند هنگام هاور روی گره‌ها"
+          >
+            <Info className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>راهنمای هاور</span>
+          </button>
+
           <button
             type="button"
             onClick={handleAutoArrange}
@@ -576,15 +688,25 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Center Canvas + Bottom Validation Drawer */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#FAFAFB] relative">
-          <div className="flex-1 min-h-0" dir="ltr">
+          <div ref={canvasWrapperRef} className="flex-1 min-h-0 relative" dir="ltr">
             <ReactFlow
               nodes={flowNodes}
               edges={flowEdges}
               nodeTypes={nodeTypes}
               onNodesChange={handleNodesChange}
               onConnect={handleConnect}
-              onNodeClick={(_evt, n) => setSelectedNodeId(n.id)}
-              onPaneClick={() => setSelectedNodeId(null)}
+              onNodeClick={(_evt, n) => {
+                clearHoverTooltip();
+                setSelectedNodeId(n.id);
+              }}
+              onPaneClick={() => {
+                clearHoverTooltip();
+                setSelectedNodeId(null);
+              }}
+              onNodeMouseEnter={handleNodeMouseEnter}
+              onNodeMouseLeave={clearHoverTooltip}
+              onNodeDragStart={clearHoverTooltip}
+              onMoveStart={clearHoverTooltip}
               fitView
               fitViewOptions={{ padding: 0.22 }}
               minZoom={0.35}
@@ -600,6 +722,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 maskColor="rgba(241, 245, 249, 0.75)"
               />
             </ReactFlow>
+
+            {tooltipsEnabled && hoveredTooltip && hoveredPipelineNode && (
+              <NodeSmartTooltip
+                node={hoveredPipelineNode}
+                issues={validation.issues.filter((iss) => iss.nodeId === hoveredPipelineNode.id)}
+                nodeLabelMap={nodeLabelMap}
+                isFallback={pipeline.settings.fallback_node === hoveredPipelineNode.id}
+                anchorRect={hoveredTooltip.anchorRect}
+                containerSize={hoveredTooltip.containerSize}
+              />
+            )}
           </div>
 
           {/* Collapsible Pre-Deploy Validation Drawer */}
