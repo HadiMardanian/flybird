@@ -1,4 +1,4 @@
-import { PipelineDocument } from './schema';
+import type { PipelineDocument } from './schema.ts';
 
 export interface GeneratedWorkerBundle {
   workerJs: string;

@@ -2,15 +2,15 @@ import {
   extractTemplateExpressions,
   validateConditionSyntax,
   validateTemplatePath,
-} from './expressions';
+} from './expressions.ts';
 import {
-  KeyboardConfig,
   PLATFORM_LIMITS,
-  PipelineDocument,
-  PipelineNode,
-  SwitchCase,
   pipelineSchema,
-} from './schema';
+  type KeyboardConfig,
+  type PipelineDocument,
+  type PipelineNode,
+  type SwitchCase,
+} from './schema.ts';
 
 export type ValidationSeverity = 'error' | 'warning';
 

@@ -8,7 +8,7 @@ import { pipelineSchema } from './src/core/schema.ts';
 import { checkUrlSafety, validatePipeline } from './src/core/validator.ts';
 import { generateWorkerBundle } from './src/core/workerGenerator.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 // Runtime in-memory encryption key for vault demonstration (never hardcoded)
 const VAULT_KEY = process.env.VAULT_ENCRYPTION_KEY

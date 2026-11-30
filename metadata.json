@@ -2,5 +2,5 @@
   "name": "تلگرافلو | استودیوی ساخت و استقرار بدون سرور ربات تلگرام",
   "description": "پلتفرم ساخت بصری پایپ‌لاین ربات تلگرام، شبیه‌ساز اجرا و استقرار یک‌کلیک روی Cloudflare Workers بدون نیاز به سرور.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
