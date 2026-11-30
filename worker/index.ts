@@ -10,12 +10,16 @@ import { handleApiRequest, isApiPath } from '../api/handlers.ts';
 
 interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  SESSION_SECRET?: string;
+  APP_ORIGIN?: string;
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (isApiPath(new URL(request.url).pathname)) {
-      return handleApiRequest(request);
+      return handleApiRequest(request, env as unknown as Record<string, unknown>);
     }
     return env.ASSETS.fetch(request);
   },

@@ -16,22 +16,29 @@ const PORT = Number(process.env.PORT) || 3000;
 async function startServer() {
   const app = express();
 
-  app.use(express.text({ type: 'application/json', limit: '512kb' }));
-
-  app.all(API_PATHS, async (req, res) => {
+  app.all(API_PATHS, express.text({ type: '*/*', limit: '512kb' }), async (req, res) => {
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && typeof req.body === 'string';
     const response = await handleApiRequest(
       new Request(new URL(req.originalUrl, `http://${req.get('host') || 'localhost'}`), {
         method: req.method,
-        headers: { 'content-type': req.get('content-type') || 'application/json' },
+        headers: {
+          'content-type': req.get('content-type') || 'application/json',
+          ...(req.get('cookie') ? { cookie: req.get('cookie') as string } : {}),
+        },
         body: hasBody ? (req.body as string) : undefined,
-      })
+      }),
+      process.env
     );
 
-    res
-      .status(response.status)
-      .type(response.headers.get('content-type') || 'application/json')
-      .send(await response.text());
+    res.status(response.status);
+    const cookies =
+      typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+    for (const cookie of cookies) res.append('set-cookie', cookie);
+    for (const header of ['content-type', 'location', 'allow']) {
+      const value = response.headers.get(header);
+      if (value) res.setHeader(header, value);
+    }
+    res.send(await response.text());
   });
 
   // Mount Vite middleware in development or static dist in production

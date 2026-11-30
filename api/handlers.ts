@@ -2,6 +2,19 @@ import { z } from 'zod';
 import { pipelineSchema } from '../src/core/schema.ts';
 import { checkUrlSafety, validatePipeline } from '../src/core/validator.ts';
 import { generateWorkerBundle } from '../src/core/workerGenerator.ts';
+import {
+  handleCloudflareToken,
+  handleCreateRepo,
+  handleListRepos,
+  handleLogout,
+  handleOAuthCallback,
+  handleOAuthStart,
+  handleReadFlow,
+  handleSaveFlow,
+  handleSession,
+  handleTokenLogin,
+} from './github.ts';
+import { ApiEnv, json, randomId } from './http.ts';
 
 /**
  * Single source of truth for the JSON API.
@@ -55,16 +68,6 @@ const healthCheckSchema = z.object({
   workerUrl: z.string().url('نشانی Worker نامعتبر است'),
 });
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-  });
-
-const randomHex = (bytes: number) =>
-  Array.from(crypto.getRandomValues(new Uint8Array(bytes)))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
 
 async function handleValidate(request: Request) {
   const parsed = pipelineSchema.safeParse(await request.json());
@@ -193,7 +196,7 @@ async function handleExecute(request: Request) {
   });
 
   const bundle = generateWorkerBundle(pipeline, { scriptName, embedFallback: true });
-  const webhookSecret = randomHex(24);
+  const webhookSecret = randomId(24);
 
   if (mode === 'dry_run') {
     const host = customDomain?.trim()
@@ -553,11 +556,21 @@ async function handleHealth(request: Request) {
   }
 }
 
-const routes: Record<string, (request: Request) => Promise<Response>> = {
-  '/api/validate': handleValidate,
-  '/api/deploy/verify': handleVerify,
-  '/api/deploy/execute': handleExecute,
-  '/api/deploy/health': handleHealth,
+type Handler = (request: Request, env: ApiEnv) => Promise<Response>;
+
+const routes: Record<string, Partial<Record<'GET' | 'POST', Handler>>> = {
+  '/api/session': { GET: handleSession },
+  '/api/auth/github/start': { GET: handleOAuthStart },
+  '/api/auth/github/callback': { GET: handleOAuthCallback },
+  '/api/auth/token': { POST: handleTokenLogin },
+  '/api/auth/logout': { POST: handleLogout },
+  '/api/github/repos': { GET: handleListRepos, POST: handleCreateRepo },
+  '/api/github/flow': { GET: handleReadFlow, POST: handleSaveFlow },
+  '/api/cloudflare/token': { POST: handleCloudflareToken },
+  '/api/validate': { POST: handleValidate },
+  '/api/deploy/verify': { POST: handleVerify },
+  '/api/deploy/execute': { POST: handleExecute },
+  '/api/deploy/health': { POST: handleHealth },
 };
 
 /** Every path served by the API, used by both entrypoints to route requests. */
@@ -566,17 +579,22 @@ export const API_PATHS = Object.keys(routes);
 export const isApiPath = (pathname: string): boolean => pathname in routes;
 
 /** Entry point for every API request, independent of the host runtime. */
-export async function handleApiRequest(request: Request): Promise<Response> {
-  const handler = routes[new URL(request.url).pathname];
-  if (!handler) {
+export async function handleApiRequest(request: Request, env: ApiEnv = {}): Promise<Response> {
+  const entry = routes[new URL(request.url).pathname];
+  if (!entry) {
     return json({ ok: false, error: 'Not found' }, 404);
   }
-  if (request.method !== 'POST') {
-    return json({ ok: false, error: 'Method not allowed' }, 405);
+
+  const handler =
+    request.method === 'GET' || request.method === 'POST' ? entry[request.method] : undefined;
+  if (!handler) {
+    return json({ ok: false, error: 'Method not allowed' }, 405, {
+      allow: Object.keys(entry).join(', '),
+    });
   }
 
   try {
-    return await handler(request);
+    return await handler(request, env);
   } catch {
     return json({ ok: false, error: 'درخواست نامعتبر است.' }, 400);
   }

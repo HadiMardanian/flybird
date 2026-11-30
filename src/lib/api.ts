@@ -1,0 +1,91 @@
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface SessionUser {
+  login: string;
+  name: string | null;
+  avatarUrl: string | null;
+  via: 'oauth' | 'pat';
+}
+
+export interface SessionInfo {
+  signedIn: boolean;
+  user: SessionUser | null;
+  oauthConfigured: boolean;
+  sessionSecretConfigured: boolean;
+  flowPath: string;
+}
+
+export interface RepoSummary {
+  fullName: string;
+  name: string;
+  private: boolean;
+  defaultBranch: string;
+  htmlUrl: string;
+  owner: string;
+}
+
+export interface FlowSaveResult {
+  savedAt: string;
+  path: string;
+  repo: string;
+  commitSha: string | null;
+  fileUrl: string;
+}
+
+export type FlowSyncState =
+  | { state: 'idle' }
+  | { state: 'saving' }
+  | { state: 'saved'; result: FlowSaveResult }
+  | { state: 'error'; message: string };
+
+export interface CloudflareConnectResult {
+  accounts: { id: string; name: string }[];
+  secret: { name: string; repo: string };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      credentials: 'same-origin',
+      ...init,
+      headers: init?.body ? { 'content-type': 'application/json', ...init.headers } : init?.headers,
+    });
+  } catch {
+    throw new ApiError('ارتباط با سرور برقرار نشد.', 0, 'network_error');
+  }
+
+  const data = (await response.json().catch(() => null)) as
+    | (T & { ok?: boolean; error?: string; code?: string })
+    | null;
+
+  if (response.status === 401 && !path.startsWith('/api/auth/token')) {
+    // The session cookie is gone or the GitHub token was revoked.
+    window.dispatchEvent(new Event('teleflow:session-lost'));
+  }
+
+  if (!response.ok || !data) {
+    throw new ApiError(
+      data?.error || 'درخواست با خطا مواجه شد.',
+      response.status,
+      data?.code
+    );
+  }
+  return data;
+}
+
+export const apiGet = <T>(path: string): Promise<T> => request<T>(path);
+
+export const apiPost = <T>(path: string, body?: unknown): Promise<T> =>
+  request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const fetchSession = (): Promise<SessionInfo> => apiGet<SessionInfo>('/api/session');
