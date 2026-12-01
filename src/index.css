@@ -55,7 +55,9 @@
   }
 }
 
-@media (max-width: 767px) {
+/* Drawer layout applies up to the lg breakpoint (1024px), matching the studio panes,
+   so tablets get the same safe-area and sizing treatment as phones. */
+@media (max-width: 1023px) {
   /* Floating palette/inspector toggles: lift above the home indicator. */
   .fixed.bottom-4 {
     bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
@@ -222,7 +224,7 @@
     font-size: clamp(1rem, 3vw + 1rem, 1.1rem);
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .tf-touch button {
     min-height: 44px;
   }

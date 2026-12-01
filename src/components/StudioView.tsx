@@ -67,6 +67,16 @@ const nodeTypes = {
 const FIT_VIEW_OPTIONS = { padding: 0.22 };
 const PRO_OPTIONS = { hideAttribution: true };
 
+/**
+ * The palette and inspector are side-by-side panes only on wide screens with a fine
+ * pointer. Everywhere else (phones, tablets, narrow windows) they live in bottom
+ * sheets, so a tap on a node has to open the sheet rather than the hidden pane.
+ * Must stay in sync with the `lg:` breakpoint used for the three-pane layout below.
+ */
+const usesDrawerPanels = () =>
+  window.matchMedia('(pointer: coarse)').matches ||
+  !window.matchMedia('(min-width: 1024px)').matches;
+
 const CATEGORY_ORDER: { key: NodeCategory; label: string }[] = [
   { key: 'trigger', label: 'شروع‌کننده‌ها' },
   { key: 'messaging', label: 'پیام‌رسانی و منو' },
@@ -182,7 +192,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   // the on-screen keyboard instead of being hidden behind it.
   useEffect(() => {
     const isMobileSheet = () =>
-      window.matchMedia('(max-width: 767px)').matches ||
+      window.matchMedia('(max-width: 1023px)').matches ||
       window.matchMedia('(pointer: coarse)').matches;
     if (!isMobileSheet()) return;
 
@@ -451,6 +461,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
       nodes: [...pipeline.nodes, newNode],
     });
     setSelectedNodeId(newId);
+    // On phones/tablets the palette is a bottom sheet covering the canvas; close it so
+    // the newly added node is visible immediately. (Desktop has no sheet to close.)
+    setShowMobilePalette(false);
   };
 
   const handleUpdateNode = (nodeId: string, updater: (node: PipelineNode) => PipelineNode) => {
@@ -816,10 +829,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
             showMobilePalette
               ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto overscroll-contain'
               : 'hidden'
-          } md:static md:flex md:w-[248px] md:max-h-none md:rounded-none md:overflow-y-auto md:min-h-0 bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch overscroll-contain`}
+          } lg:static lg:flex lg:w-[248px] lg:max-h-none lg:rounded-none lg:overflow-y-auto lg:min-h-0 bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch overscroll-contain`}
         >
           {showMobilePalette && (
-            <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
+            <div className="lg:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
               <button
                 type="button"
                 aria-label="بستن پالت"
@@ -833,11 +846,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
           {showMobilePalette && (
-            <div className="md:hidden flex justify-center py-2" aria-hidden="true">
+            <div className="lg:hidden flex justify-center py-2" aria-hidden="true">
               <span className="h-1.5 w-12 rounded-full bg-white/20" />
             </div>
           )}
-          <div className="hidden md:block px-4 py-3 border-b border-white/[0.07]">
+          <div className="hidden lg:block px-4 py-3 border-b border-white/[0.07]">
             <h2 className="text-xs font-semibold text-white">پالت گره‌های پایپ‌لاین</h2>
             <p className="text-[11px] text-slate-500 mt-0.5">برای افزودن به بوم کلیک کنید</p>
           </div>
@@ -855,7 +868,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         key={item.type}
                         type="button"
                         onClick={() => handleAddNode(item.type)}
-                        className="w-full text-right p-3 md:p-2.5 rounded-lg border border-white/[0.08] hover:border-sky-400/50 hover:bg-sky-400/[0.06] transition-colors group min-h-[44px]"
+                        className="w-full text-right p-3 lg:p-2.5 rounded-lg border border-white/[0.08] hover:border-sky-400/50 hover:bg-sky-400/[0.06] transition-colors group min-h-[44px]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-200 group-hover:text-sky-300">
@@ -923,6 +936,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   return;
                 }
                 setSelectedNodeId(n.id);
+                // Touch/tablet layout: the inspector is a bottom sheet, so selecting a node
+                // is how you reach its settings. Open the sheet directly instead of making
+                // the user find the floating "بازرس" button.
+                if (usesDrawerPanels()) {
+                  setShowMobilePalette(false);
+                  setShowMobileInspector(true);
+                }
               }}
               onPaneClick={() => {
                 if (connectMode) setConnectSourceId(null);
@@ -1036,10 +1056,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
             showMobileInspector
               ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto bg-[#0f1219] overscroll-contain'
               : 'hidden'
-          } md:static md:block md:w-auto tf-touch overscroll-contain`}
+          } lg:static lg:block lg:w-auto tf-touch overscroll-contain`}
         >
           {showMobileInspector && (
-            <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
+            <div className="lg:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
               <button
                 type="button"
                 aria-label="بستن بازرس"
@@ -1053,7 +1073,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
           {showMobileInspector && (
-            <div className="md:hidden flex justify-center py-2" aria-hidden="true">
+            <div className="lg:hidden flex justify-center py-2" aria-hidden="true">
               <span className="h-1.5 w-12 rounded-full bg-white/20" />
             </div>
           )}
@@ -1069,7 +1089,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* Mobile-only floating toggles for the two side panels */}
-        <div className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-[#12151d]/95 backdrop-blur border border-white/10 rounded-full px-2 py-1.5 shadow-xl">
+        <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-[#12151d]/95 backdrop-blur border border-white/10 rounded-full px-2 py-1.5 shadow-xl">
           <button
             type="button"
             onClick={() => {
@@ -1107,7 +1127,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         {/* Backdrop for mobile drawers */}
         {(showMobilePalette || showMobileInspector) && (
           <div
-            className="md:hidden fixed inset-0 z-40 bg-black/50"
+            className="lg:hidden fixed inset-0 z-40 bg-black/50"
             onClick={() => {
               setShowMobilePalette(false);
               setShowMobileInspector(false);
