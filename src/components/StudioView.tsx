@@ -89,13 +89,18 @@ const usesDrawerPanels = () =>
  */
 function buildInitialFitViewOptions(nodes: PipelineNode[]) {
   if (nodes.length === 0) return FIT_VIEW_OPTIONS;
-  const positions = nodes.map((node, index) => ({ id: node.id, x: nodePosition(node, index).x }));
+  const positions = nodes.map((node, index) => ({
+    id: node.id,
+    x: nodePosition(node, index).x,
+    isStart: NODE_CATALOG.find((entry) => entry.type === node.type)?.category === 'trigger',
+  }));
+  const starts = positions.filter((n) => n.isStart);
   const canvasWidth = window.innerWidth - (usesDrawerPanels() ? 0 : DESKTOP_SIDEBARS_WIDTH);
-  const minX = Math.min(...positions.map((n) => n.x));
+  const minX = Math.min(...(starts.length > 0 ? starts : positions).map((n) => n.x));
   const maxX = minX + canvasWidth / READABLE_ZOOM - NODE_CARD_WIDTH;
   return {
     ...FIT_VIEW_OPTIONS,
-    nodes: positions.filter((n) => n.x <= maxX).map((n) => ({ id: n.id })),
+    nodes: positions.filter((n) => n.x >= minX && n.x <= maxX).map((n) => ({ id: n.id })),
   };
 }
 
