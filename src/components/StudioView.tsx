@@ -228,7 +228,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           try {
-            reactFlowInstanceRef.current?.fitView?.(FIT_VIEW_OPTIONS);
+            const newestId = pipeline.nodes[pipeline.nodes.length - 1]?.id;
+            reactFlowInstanceRef.current?.fitView?.(
+              usesDrawerPanels() && newestId ? { ...FIT_VIEW_OPTIONS, nodes: [{ id: newestId }] } : FIT_VIEW_OPTIONS
+            );
           } catch {
             // ignore
           }
@@ -692,7 +695,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 id="studio-templates-popover"
                 role="group"
                 aria-label="قالب‌های آماده"
-                className="absolute right-0 mt-1.5 w-80 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
+                className="absolute right-0 mt-1.5 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
               >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-white/[0.07]">
                   انتخاب قالب آماده (جایگزینی روی بوم)
@@ -741,7 +744,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 id="studio-history-popover"
                 role="group"
                 aria-label="تاریخچه نسخه‌ها"
-                className="absolute right-0 mt-1.5 w-72 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
+                className="absolute right-0 mt-1.5 w-72 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
               >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-white/[0.07]">
                   تاریخچه نسخه‌های پایپ‌لاین
