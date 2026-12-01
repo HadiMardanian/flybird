@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { GitBranch, Rocket } from 'lucide-react';
 
 export type WorkspaceTab =
@@ -26,6 +26,19 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDeploy, repoName }) => {
+  const navRef = useRef<HTMLElement | null>(null);
+  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Keep the active tab visible when the nav scrolls horizontally (mobile).
+  useEffect(() => {
+    const btn = buttonRefs.current[activeTab];
+    try {
+      btn?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    } catch {
+      // ignore
+    }
+  }, [activeTab]);
+
   return (
     <header className="h-14 bg-[#0B0D12]/95 backdrop-blur border-b border-white/[0.07] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-8 shrink-0">
       {/* Zone 1: Wordmark */}
@@ -41,13 +54,16 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
       </button>
 
       {/* Zone 2: Navigation */}
-      <nav aria-label="ناوبری اصلی" className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto -mx-1 px-1 scrollbar-none">
+      <nav ref={navRef} aria-label="ناوبری اصلی" className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto -mx-1 px-1 scrollbar-none">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
               type="button"
+              ref={(el) => {
+                buttonRefs.current[item.id] = el;
+              }}
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative h-14 px-2 sm:px-3.5 text-[12px] sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:text-sky-300 ${

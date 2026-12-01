@@ -93,7 +93,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [showMiniMap, setShowMiniMap] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(MINIMAP_PREF_KEY);
-      return saved === null ? true : saved === 'true';
+      if (saved !== null) return saved === 'true';
+    } catch {
+      // ignore storage errors
+    }
+    // Default: minimap on for fine pointers (desktop), off on coarse pointers (touch).
+    try {
+      return !window.matchMedia('(pointer: coarse)').matches;
     } catch {
       return true;
     }
@@ -106,6 +112,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const paletteDrawerRef = useRef<HTMLElement | null>(null);
   const inspectorDrawerRef = useRef<HTMLDivElement | null>(null);
   const lastFocusBeforeDrawerRef = useRef<HTMLElement | null>(null);
+  const reactFlowInstanceRef = useRef<any>(null);
+  const prevNodeCountRef = useRef<number>(pipeline.nodes.length);
 
   const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
   const historyPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -148,6 +156,67 @@ export const StudioView: React.FC<StudioViewProps> = ({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [showMobilePalette, showMobileInspector]);
+
+  // Auto-fit the canvas viewport whenever a node is added (e.g. from the palette),
+  // so the new node stays visible without manual panning/zooming. Desktop unaffected.
+  useEffect(() => {
+    if (pipeline.nodes.length > prevNodeCountRef.current && reactFlowInstanceRef.current) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          try {
+            reactFlowInstanceRef.current?.fitView?.(FIT_VIEW_OPTIONS);
+          } catch {
+            // ignore
+          }
+        });
+      });
+    }
+    prevNodeCountRef.current = pipeline.nodes.length;
+  }, [pipeline.nodes.length]);
+
+  // Keyboard-occlusion guard for bottom-sheet forms on touch devices: scroll the
+  // focused input into view and track the visual viewport so sheets shrink above
+  // the on-screen keyboard instead of being hidden behind it.
+  useEffect(() => {
+    const isMobileSheet = () =>
+      window.matchMedia('(max-width: 767px)').matches ||
+      window.matchMedia('(pointer: coarse)').matches;
+    if (!isMobileSheet()) return;
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const inDrawer =
+        paletteDrawerRef.current?.contains(target) ||
+        inspectorDrawerRef.current?.contains(target);
+      if (!inDrawer) return;
+      const tag = target.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
+      window.setTimeout(() => {
+        try {
+          target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        } catch {
+          // ignore
+        }
+      }, 120);
+    };
+    document.addEventListener('focusin', handleFocusIn, true);
+
+    const vv = window.visualViewport;
+    const updateVvh = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      document.documentElement.style.setProperty('--tf-vvh', `${h}px`);
+    };
+    updateVvh();
+    vv?.addEventListener('resize', updateVvh);
+    vv?.addEventListener('scroll', updateVvh);
+
+    return () => {
+      document.removeEventListener('focusin', handleFocusIn, true);
+      vv?.removeEventListener('resize', updateVvh);
+      vv?.removeEventListener('scroll', updateVvh);
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -801,6 +870,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <div className="flex-1 flex flex-col min-w-0 bg-[#0b0d12] relative">
           <div className="flex-1 min-h-0 relative overflow-hidden" dir="ltr">
             <ReactFlow
+              onInit={(instance) => {
+                reactFlowInstanceRef.current = instance;
+              }}
               nodes={flowNodes}
               edges={flowEdges}
               nodeTypes={nodeTypes}
