@@ -27,7 +27,7 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
 
 export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDeploy, repoName }) => {
   return (
-    <header className="h-14 bg-[#0B0D12]/95 backdrop-blur border-b border-white/[0.07] px-6 flex items-center justify-between gap-8 shrink-0">
+    <header className="h-14 bg-[#0B0D12]/95 backdrop-blur border-b border-white/[0.07] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-8 shrink-0">
       {/* Zone 1: Wordmark */}
       <button
         type="button"
@@ -41,7 +41,7 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
       </button>
 
       {/* Zone 2: Navigation */}
-      <nav aria-label="ناوبری اصلی" className="flex items-center gap-1 overflow-x-auto">
+      <nav aria-label="ناوبری اصلی" className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto -mx-1 px-1 scrollbar-none">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -50,7 +50,7 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative h-14 px-3.5 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:text-sky-300 ${
+              className={`relative h-14 px-2 sm:px-3.5 text-[12px] sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:text-sky-300 ${
                 isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
               }`}
             >
@@ -84,10 +84,10 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
         <button
           type="button"
           onClick={onOpenDeploy}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0D12] active:scale-[0.98]"
+          className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0D12] active:scale-[0.98]"
         >
           <Rocket className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>استقرار روی کلودفلر</span>
+          <span className="hidden sm:inline">استقرار روی کلودفلر</span>
         </button>
       </div>
     </header>

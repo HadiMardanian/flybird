@@ -98,6 +98,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
       return true;
     }
   });
+  // Mobile drawers for the two side panels (palette + inspector).
+  const [showMobilePalette, setShowMobilePalette] = useState(false);
+  const [showMobileInspector, setShowMobileInspector] = useState(false);
 
   const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
   const historyPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -471,7 +474,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Contextual Workspace Toolbar */}
-      <div className="h-12 bg-[#0f1219] border-b border-white/[0.07] px-5 flex items-center justify-between gap-4 shrink-0">
+      <div className="h-auto min-h-12 bg-[#0f1219] border-b border-white/[0.07] px-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 py-2 sm:py-0">
         <div className="flex items-center gap-4 min-w-0">
           <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
             <span className="font-semibold text-white truncate max-w-[200px]">
@@ -670,7 +673,25 @@ export const StudioView: React.FC<StudioViewProps> = ({
       {/* Main 3-Pane Visual Builder */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Right Sidebar (RTL start): Node Palette */}
-        <aside className="w-[248px] bg-[#0f1219] border-l border-white/[0.07] flex flex-col overflow-y-auto shrink-0">
+        <aside
+          className={`${
+            showMobilePalette
+              ? 'fixed inset-y-0 right-0 z-50 w-72 shadow-2xl'
+              : 'hidden'
+          } md:static md:flex md:w-[248px] bg-[#0f1219] border-l border-white/[0.07] flex-col overflow-y-auto shrink-0`}
+        >
+          {showMobilePalette && (
+            <div className="md:hidden flex items-center justify-between px-4 py-2 border-b border-white/[0.07]">
+              <span className="text-xs font-semibold text-white">پالت گره‌ها</span>
+              <button
+                type="button"
+                onClick={() => setShowMobilePalette(false)}
+                className="text-xs text-slate-400 hover:text-slate-200"
+              >
+                بستن
+              </button>
+            </div>
+          )}
           <div className="px-4 py-3 border-b border-white/[0.07]">
             <h2 className="text-xs font-semibold text-white">پالت گره‌های پایپ‌لاین</h2>
             <p className="text-[11px] text-slate-500 mt-0.5">برای افزودن به بوم کلیک کنید</p>
@@ -804,15 +825,71 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* Left Sidebar (RTL end): Node Inspector */}
-        <NodeInspector
-          pipeline={pipeline}
-          selectedNodeId={selectedNodeId}
-          issues={validation.issues}
-          onUpdateNode={handleUpdateNode}
-          onRenameNodeId={handleRenameNodeId}
-          onDeleteNode={handleDeleteNode}
-          onUpdatePipelineMeta={(updater) => onChangePipeline(updater(pipeline))}
-        />
+        <div
+          className={`${
+            showMobileInspector
+              ? 'fixed inset-y-0 left-0 z-50 w-[340px] shadow-2xl'
+              : 'hidden'
+          } md:static md:block md:w-auto`}
+        >
+          {showMobileInspector && (
+            <div className="md:hidden flex items-center justify-between px-4 py-2 border-b border-white/[0.07] bg-[#0f1219]">
+              <span className="text-xs font-semibold text-white">بازرس گره</span>
+              <button
+                type="button"
+                onClick={() => setShowMobileInspector(false)}
+                className="text-xs text-slate-400 hover:text-slate-200"
+              >
+                بستن
+              </button>
+            </div>
+          )}
+          <NodeInspector
+            pipeline={pipeline}
+            selectedNodeId={selectedNodeId}
+            issues={validation.issues}
+            onUpdateNode={handleUpdateNode}
+            onRenameNodeId={handleRenameNodeId}
+            onDeleteNode={handleDeleteNode}
+            onUpdatePipelineMeta={(updater) => onChangePipeline(updater(pipeline))}
+          />
+        </div>
+
+        {/* Mobile-only floating toggles for the two side panels */}
+        <div className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-[#12151d]/95 backdrop-blur border border-white/10 rounded-full px-2 py-1.5 shadow-xl">
+          <button
+            type="button"
+            onClick={() => {
+              setShowMobilePalette((v) => !v);
+              setShowMobileInspector(false);
+            }}
+            className="px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
+          >
+            پالت
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowMobileInspector((v) => !v);
+              setShowMobilePalette(false);
+            }}
+            className="px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
+          >
+            بازرس
+          </button>
+        </div>
+
+        {/* Backdrop for mobile drawers */}
+        {(showMobilePalette || showMobileInspector) && (
+          <div
+            className="md:hidden fixed inset-0 z-40 bg-black/50"
+            onClick={() => {
+              setShowMobilePalette(false);
+              setShowMobileInspector(false);
+            }}
+            aria-hidden="true"
+          />
+        )}
       </div>
     </div>
   );
