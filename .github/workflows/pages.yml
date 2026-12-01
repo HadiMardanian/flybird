@@ -1,0 +1,66 @@
+# Publishes the TeleFlow studio (Vite + React SPA) on GitHub Pages.
+#
+# Pages only serves static files. The studio's API (GitHub sign-in, repository
+# access, Cloudflare secret storage, deploy dispatch) runs in the Cloudflare
+# Worker at worker/index.ts and is not part of this build: on Pages the canvas and
+# editor work, but anything calling /api/* fails until the UI is pointed at that
+# Worker.
+#
+# The build uses a relative base ("--base ./") because project pages are served
+# from https://<owner>.github.io/<repo>/ instead of the domain root.
+#
+# The repository has no package-lock.json; bun.lock is the lockfile of record.
+# This file is separate from the deploy workflow the studio writes to
+# .github/workflows/teleflow-deploy.yml.
+
+name: Deploy studio to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bunx tsc --noEmit
+
+      - name: Build
+        run: bunx vite build --base ./
+
+      - name: Disable Jekyll processing
+        run: touch dist/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
