@@ -19,6 +19,19 @@ import {
 
 export const SESSION_COOKIE = 'tf_session';
 
+/**
+ * Deploy credentials the user entered once. They live in the same sealed session
+ * cookie as the GitHub token, so the server can reuse them on later deploys
+ * without a database and without ever exposing them to page scripts.
+ * Repository secrets stay write-only, so this is the only way to stop asking.
+ */
+export interface DeployCredentials {
+  cfApiToken?: string;
+  botToken?: string;
+  botUsername?: string;
+  accountId?: string;
+}
+
 export interface GithubSession {
   token: string;
   login: string;
@@ -26,6 +39,7 @@ export interface GithubSession {
   avatarUrl: string | null;
   via: 'oauth' | 'pat';
   iat: number;
+  deploy?: DeployCredentials;
 }
 
 const encoder = new TextEncoder();
@@ -76,6 +90,12 @@ export async function openSession(value: string, env: ApiEnv): Promise<GithubSes
     return null;
   }
 }
+
+/** Returns a copy of the session with the given deploy credentials merged in. */
+export const withDeployCredentials = (
+  session: GithubSession,
+  patch: Partial<DeployCredentials>
+): GithubSession => ({ ...session, deploy: { ...session.deploy, ...patch } });
 
 export async function readSession(request: Request, env: ApiEnv): Promise<GithubSession | null> {
   const raw = getCookie(request, SESSION_COOKIE);

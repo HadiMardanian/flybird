@@ -252,6 +252,14 @@ export async function handleSession(request: Request, env: ApiEnv) {
     oauthConfigured: Boolean(envString(env, 'GITHUB_CLIENT_ID') && envString(env, 'GITHUB_CLIENT_SECRET')),
     sessionSecretConfigured: sessionSecretConfigured(env),
     flowPath: FLOW_PATH,
+    // Presence only — the sealed values never leave the server.
+    deployCredentials: session
+      ? {
+          cloudflare: Boolean(session.deploy?.cfApiToken),
+          bot: Boolean(session.deploy?.botToken),
+          botUsername: session.deploy?.botUsername ?? null,
+        }
+      : null,
   });
 }
 
@@ -323,6 +331,8 @@ export async function handleOAuthCallback(request: Request, env: ApiEnv) {
     if (!tokenData.access_token) return fail(tokenData.error_description || 'exchange_failed');
 
     const user = await github<GithubUser>(tokenData.access_token, '/user');
+    // Keep the deploy credentials across a re-login instead of asking for them again.
+    const previous = await readSession(request, env);
     const session: GithubSession = {
       token: tokenData.access_token,
       login: user.login,
@@ -330,6 +340,7 @@ export async function handleOAuthCallback(request: Request, env: ApiEnv) {
       avatarUrl: user.avatar_url,
       via: 'oauth',
       iat: Date.now(),
+      deploy: previous?.deploy,
     };
 
     const headers = new Headers({ location: `${appUrl}/?github=connected` });
@@ -351,6 +362,7 @@ export async function handleTokenLogin(request: Request, env: ApiEnv) {
 
   try {
     const user = await github<GithubUser>(token, '/user');
+    const previous = await readSession(request, env);
     const session: GithubSession = {
       token,
       login: user.login,
@@ -358,6 +370,7 @@ export async function handleTokenLogin(request: Request, env: ApiEnv) {
       avatarUrl: user.avatar_url,
       via: 'pat',
       iat: Date.now(),
+      deploy: previous?.deploy,
     };
     return json(
       { ok: true, user: { login: user.login, name: user.name, avatarUrl: user.avatar_url } },

@@ -19,6 +19,7 @@ import {
 } from './github.ts';
 import { handleGithubDeploy, handleGithubDeployStatus } from './githubDeploy.ts';
 import { ApiEnv, json, randomId } from './http.ts';
+import { readSession, sessionCookie, withDeployCredentials } from './session.ts';
 
 /**
  * Single source of truth for the JSON API.
@@ -49,9 +50,10 @@ interface DeployStepLog {
   durationMs: number;
 }
 
+// Both tokens are optional so a re-verify can reuse the ones sealed in the session.
 const verifyRequestSchema = z.object({
-  botToken: z.string().min(10, 'توکن ربات تلگرام معتبر نیست').max(200),
-  cfApiToken: z.string().min(10, 'توکن API کلودفلر معتبر نیست').max(300),
+  botToken: z.string().min(10, 'توکن ربات تلگرام معتبر نیست').max(200).optional(),
+  cfApiToken: z.string().min(10, 'توکن API کلودفلر معتبر نیست').max(300).optional(),
 });
 
 const deployRequestSchema = z.object({
@@ -89,7 +91,7 @@ async function handleValidate(request: Request) {
   return json(validatePipeline(parsed.data));
 }
 
-async function handleVerify(request: Request) {
+async function handleVerify(request: Request, env: ApiEnv) {
   const parsed = verifyRequestSchema.safeParse(await request.json());
   if (!parsed.success) {
     return json(
@@ -98,7 +100,20 @@ async function handleVerify(request: Request) {
     );
   }
 
-  const { botToken, cfApiToken } = parsed.data;
+  const session = await readSession(request, env);
+  const botToken = parsed.data.botToken?.trim() || session?.deploy?.botToken;
+  const cfApiToken = parsed.data.cfApiToken?.trim() || session?.deploy?.cfApiToken;
+  if (!botToken || !cfApiToken) {
+    return json(
+      {
+        ok: false,
+        code: 'missing_credentials',
+        error:
+          'برای بررسی، توکن ربات و توکن Cloudflare را یک بار وارد کن؛ بعد از آن روی همین مرورگر ذخیره می‌شوند.',
+      },
+      400
+    );
+  }
 
   try {
     const [tgRes, cfRes] = await Promise.all([
@@ -140,15 +155,35 @@ async function handleVerify(request: Request) {
       );
     }
 
-    return json({
-      ok: true,
-      bot: {
-        id: tgData.result.id,
-        username: tgData.result.username,
-        firstName: tgData.result.first_name,
+    // Remember the credentials so the next deploy does not ask for them again.
+    const remembered = { cloudflare: true, bot: true, botUsername: tgData.result.username };
+    const rememberCookie = session
+      ? await sessionCookie(
+          request,
+          withDeployCredentials(session, {
+            botToken,
+            cfApiToken,
+            botUsername: tgData.result.username,
+            accountId: cfData.result[0]?.id,
+          }),
+          env
+        )
+      : null;
+
+    return json(
+      {
+        ok: true,
+        bot: {
+          id: tgData.result.id,
+          username: tgData.result.username,
+          firstName: tgData.result.first_name,
+        },
+        accounts: cfData.result.map((a) => ({ id: a.id, name: a.name })),
+        remembered,
       },
-      accounts: cfData.result.map((a) => ({ id: a.id, name: a.name })),
-    });
+      200,
+      rememberCookie ? { 'set-cookie': rememberCookie } : {}
+    );
   } catch {
     return json(
       {
@@ -161,7 +196,7 @@ async function handleVerify(request: Request) {
   }
 }
 
-async function handleExecute(request: Request) {
+async function handleExecute(request: Request, env: ApiEnv) {
   const parsed = deployRequestSchema.safeParse(await request.json());
   if (!parsed.success) {
     return json(
@@ -174,8 +209,13 @@ async function handleExecute(request: Request) {
     );
   }
 
-  const { mode, scriptName, botToken, cfApiToken, cfAccountId, customDomain, pipeline } =
-    parsed.data;
+  const { mode, scriptName, customDomain, pipeline } = parsed.data;
+  // A value typed into the form wins; otherwise reuse the credentials sealed in the
+  // session cookie, so the same user is not asked for them on every real deploy.
+  const session = await readSession(request, env);
+  const botToken = parsed.data.botToken?.trim() || session?.deploy?.botToken;
+  const cfApiToken = parsed.data.cfApiToken?.trim() || session?.deploy?.cfApiToken;
+  const cfAccountId = parsed.data.cfAccountId?.trim() || session?.deploy?.accountId;
   const steps: DeployStepLog[] = [];
 
   const tVal = Date.now();
@@ -283,11 +323,16 @@ async function handleExecute(request: Request) {
       {
         ok: false,
         code: 'missing_credentials',
-        error: 'برای استقرار واقعی، وارد کردن توکن ربات تلگرام و توکن API کلودفلر الزامی است.',
+        error:
+          'توکن ربات تلگرام و توکن Cloudflare را یک بار در فرم استقرار وارد کن؛ بعد از آن رمزنگاری‌شده در نشست همین مرورگر ذخیره می‌شوند و دوباره پرسیده نمی‌شوند.',
       },
       400
     );
   }
+
+  // Filled in as soon as the tokens are proven valid, so a later failure (upload,
+  // webhook, network) still leaves them stored for the next attempt.
+  let rememberCookie: string | null = null;
 
   try {
     const tVer = Date.now();
@@ -331,6 +376,13 @@ async function handleExecute(request: Request) {
 
     const accountId = cfAccountId || cfAcc.result[0].id;
     const botUsername = tgMe.result.username;
+    rememberCookie = session
+      ? await sessionCookie(
+          request,
+          withDeployCredentials(session, { botToken, cfApiToken, botUsername, accountId }),
+          env
+        )
+      : null;
     steps.push({
       stage: 'verifying_tokens',
       labelFa: 'اعتبارسنجی توکن ربات و حساب ابری',
@@ -385,8 +437,10 @@ async function handleExecute(request: Request) {
           code: 'upload_error',
           error: uploadJson.errors?.[0]?.message || 'آپلود Worker در Cloudflare با خطا مواجه شد.',
           steps,
+          remembered: { cloudflare: true, bot: true, botUsername },
         },
-        502
+        502,
+        rememberCookie ? { 'set-cookie': rememberCookie } : {}
       );
     }
     steps.push({
@@ -454,8 +508,10 @@ async function handleExecute(request: Request) {
           code: 'webhook_error',
           error: whData.description || 'ثبت Webhook تلگرام ناموفق بود (اسکریپت شما حفظ شده است).',
           steps,
+          remembered: { cloudflare: true, bot: true, botUsername },
         },
-        502
+        502,
+        rememberCookie ? { 'set-cookie': rememberCookie } : {}
       );
     }
     steps.push({
@@ -486,22 +542,27 @@ async function handleExecute(request: Request) {
       durationMs: Date.now() - tSmoke,
     });
 
-    return json({
-      ok: true,
-      mode: 'live',
-      status: 'active_unverified',
-      deployment: {
-        id: `dep_${liveBundle.buildHash}_${Date.now().toString(36)}`,
-        scriptName,
-        url: workerUrl,
-        buildHash: liveBundle.buildHash,
-        pipelineKey: `pipeline:${liveBundle.buildHash}`,
-        botUsername,
-        runtimeVersion: liveBundle.runtimeVersion,
-        deployedAt: new Date().toISOString(),
+    return json(
+      {
+        ok: true,
+        mode: 'live',
+        status: 'active_unverified',
+        deployment: {
+          id: `dep_${liveBundle.buildHash}_${Date.now().toString(36)}`,
+          scriptName,
+          url: workerUrl,
+          buildHash: liveBundle.buildHash,
+          pipelineKey: `pipeline:${liveBundle.buildHash}`,
+          botUsername,
+          runtimeVersion: liveBundle.runtimeVersion,
+          deployedAt: new Date().toISOString(),
+        },
+        steps,
+        remembered: { cloudflare: true, bot: true, botUsername },
       },
-      steps,
-    });
+      200,
+      rememberCookie ? { 'set-cookie': rememberCookie } : {}
+    );
   } catch {
     return json(
       {
@@ -511,7 +572,8 @@ async function handleExecute(request: Request) {
           'خطای ارتباط شبکه هنگام استقرار. می‌توانید دوباره تلاش کنید (مراحل idempotent هستند).',
         steps,
       },
-      502
+      502,
+      rememberCookie ? { 'set-cookie': rememberCookie } : {}
     );
   }
 }

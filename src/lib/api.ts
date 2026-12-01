@@ -22,6 +22,12 @@ export interface SessionInfo {
   oauthConfigured: boolean;
   sessionSecretConfigured: boolean;
   flowPath: string;
+  /** Presence of deploy credentials sealed in the session; values never reach the client. */
+  deployCredentials?: {
+    cloudflare: boolean;
+    bot: boolean;
+    botUsername: string | null;
+  } | null;
 }
 
 export interface RepoSummary {

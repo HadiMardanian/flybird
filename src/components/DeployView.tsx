@@ -17,7 +17,7 @@ import {
 import { PipelineDocument } from '../core/schema';
 import { ValidationReport } from '../core/validator';
 import { computeSimpleHash, generateWorkerBundle } from '../core/workerGenerator';
-import { ActionsDeployState, ApiError, BotTokenStatus, CloudflareStatus, apiGet, apiPost, RepoSummary } from '../lib/api';
+import { ActionsDeployState, ApiError, BotTokenStatus, CloudflareStatus, apiGet, apiPost, fetchSession, RepoSummary } from '../lib/api';
 
 export interface DeploymentRecord {
   id: string;
@@ -110,6 +110,33 @@ export const DeployView: React.FC<DeployViewProps> = ({
   const [cfStatus, setCfStatus] = useState<CloudflareStatus | null>(null);
   const [botStatus, setBotStatus] = useState<BotTokenStatus | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
+  // Credentials the server already holds sealed in this browser's session cookie.
+  // Only presence is known here; the values never reach the page.
+  const [remembered, setRemembered] = useState<{
+    cloudflare: boolean;
+    bot: boolean;
+    botUsername: string | null;
+  }>({ cloudflare: false, bot: false, botUsername: null });
+  // Available = already in the repository (Actions path) or sealed in this session.
+  const botAvailable = Boolean(botStatus?.connected || remembered.bot);
+  const cfAvailable = Boolean(cfStatus?.connected || remembered.cloudflare);
+
+  useEffect(() => {
+    let alive = true;
+    fetchSession()
+      .then((info) => {
+        if (!alive) return;
+        setRemembered(
+          info.deployCredentials ?? { cloudflare: false, bot: false, botUsername: null }
+        );
+      })
+      .catch(() => {
+        // Not signed in yet, or the check failed: fall back to asking for both tokens.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     setCfStatus(null);
@@ -137,13 +164,18 @@ export const DeployView: React.FC<DeployViewProps> = ({
       const res = await fetch('/api/deploy/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ botToken: botToken.trim(), cfApiToken: cfApiToken.trim() }),
+        // Empty fields are omitted so the server uses the credentials it already sealed.
+        body: JSON.stringify({
+          botToken: botToken.trim() || undefined,
+          cfApiToken: cfApiToken.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         setErrorMsg(data.error || 'تأیید توکن‌ها ناموفق بود.');
         setVerifiedInfo(null);
       } else {
+        if (data.remembered) setRemembered(data.remembered);
         setVerifiedInfo({
           botUsername: data.bot.username,
           accounts: data.accounts,
@@ -254,6 +286,22 @@ export const DeployView: React.FC<DeployViewProps> = ({
     setSteps([]);
     setRunUrl(null);
     setReauthRequired(false);
+
+    // A stored value is as good as a typed one: the server falls back to the
+    // credentials sealed in this browser's session, so only ask when neither exists.
+    const hasBot = Boolean(botToken.trim() || remembered.bot);
+    const hasCf = Boolean(cfApiToken.trim() || remembered.cloudflare);
+    if (mode === 'live' && !actionsMode && (!hasBot || !hasCf)) {
+      const missing = [
+        !hasBot ? 'توکن ربات تلگرام' : null,
+        !hasCf ? 'توکن API کلودفلر' : null,
+      ].filter(Boolean).join(' و ');
+      setErrorMsg(
+        `برای استقرار واقعی، ${missing} را یک بار وارد کن؛ بعد از آن رمزنگاری‌شده در نشست همین مرورگر ذخیره می‌شود و دوباره پرسیده نمی‌شود.`
+      );
+      return;
+    }
+
     setDeploying(true);
 
     if (actionsMode) {
@@ -272,8 +320,8 @@ export const DeployView: React.FC<DeployViewProps> = ({
         body: JSON.stringify({
           mode,
           scriptName: scriptName.trim().toLowerCase(),
-          botToken: mode === 'live' ? botToken.trim() : undefined,
-          cfApiToken: mode === 'live' ? cfApiToken.trim() : undefined,
+          botToken: mode === 'live' ? botToken.trim() || undefined : undefined,
+          cfApiToken: mode === 'live' ? cfApiToken.trim() || undefined : undefined,
           cfAccountId: verifiedInfo?.selectedAccountId || undefined,
           customDomain: customDomain.trim() || undefined,
           pipeline,
@@ -283,8 +331,13 @@ export const DeployView: React.FC<DeployViewProps> = ({
       if (Array.isArray(data.steps)) {
         setSteps(data.steps);
       }
+      if (data.remembered) setRemembered(data.remembered);
       if (!res.ok || !data.ok) {
-        setErrorMsg(data.error || 'استقرار با خطا متوقف شد.');
+        setErrorMsg(
+          data.code === 'missing_credentials'
+            ? 'استقرار دستی بدون توکن ربات و توکن Cloudflare انجام نمی‌شود. یا هر دو را همین‌جا وارد کن، یا مسیر «استقرار با Actions مخزن» را انتخاب کن تا توکن‌های ذخیره‌شده استفاده شوند.'
+            : data.error || 'استقرار با خطا متوقف شد.'
+        );
       } else if (data.deployment) {
         onAddDeployment({
           ...data.deployment,
@@ -441,6 +494,17 @@ export const DeployView: React.FC<DeployViewProps> = ({
               </div>
             </div>
 
+            {mode === 'live' && !repo && (
+              <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-3.5 space-y-1.5 text-xs">
+                <div className="font-semibold text-amber-200">استقرار واقعی به اعتبارنامه نیاز دارد</div>
+                <p className="text-amber-200/90 leading-relaxed">
+                  توکن‌ها فقط در مخزن گیت‌هاب به‌صورت secret ذخیره می‌شوند. اگر در تب «اتصال‌ها» یک مخزن وصل کنی،
+                  توکن ربات و توکن Cloudflare یک بار ذخیره می‌شوند و استقرارهای بعدی آن‌ها را از مخزن می‌خوانند.
+                  بدون مخزن، هر استقرار واقعی باید توکن‌ها را در همین فرم بگیرد.
+                </p>
+              </div>
+            )}
+
             {mode === 'live' && repo && (
               <div className="flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] border border-white/10 rounded-lg text-xs w-fit">
                 <button
@@ -475,6 +539,8 @@ export const DeployView: React.FC<DeployViewProps> = ({
                     <p className="text-emerald-300/90 leading-relaxed">
                       استقرار داخل GitHub Actions مخزن <span className="font-mono" dir="ltr">{repo?.fullName}</span> اجرا می‌شود؛
                       توکن با نام <span className="font-mono" dir="ltr">CLOUDFLARE_API_TOKEN</span> همان‌جا می‌ماند و دیگر پرسیده نمی‌شود.
+                      اگر توکن ربات یا توکن Cloudflare را قبلاً در فرم وارد کرده باشی، همین استقرار آن‌ها را از نشست برمی‌دارد
+                      و در مخزن ثبت می‌کند.
                       برای ساخت فایل <span className="font-mono" dir="ltr">.github/workflows</span> توکن گیت‌هاب باید scope «workflow» داشته باشد.
                     </p>
                     <a
@@ -494,27 +560,55 @@ export const DeployView: React.FC<DeployViewProps> = ({
                   <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 space-y-2 text-[11px]">
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-slate-300">Cloudflare secret</span>
-                      <span className={cfStatus?.connected ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
-                        {statusBusy ? '...' : cfStatus?.connected ? 'ذخیره شده' : 'ذخیره نشده'}
+                      <span className={cfAvailable ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
+                        {statusBusy
+                          ? '...'
+                          : cfStatus?.connected
+                            ? 'ذخیره شده'
+                            : remembered.cloudflare
+                              ? 'از نشست — هنگام استقرار ثبت می‌شود'
+                              : 'ذخیره نشده'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-slate-300">توکن ربات</span>
-                      <span className={botStatus?.connected ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
+                      <span className={botAvailable ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
                         {statusBusy
                           ? '...'
                           : botStatus?.connected
                             ? `ذخیره شده${botStatus.username ? ` (@${botStatus.username})` : ''}`
-                            : 'ذخیره نشده'}
+                            : remembered.bot
+                              ? `از نشست${remembered.botUsername ? ` (@${remembered.botUsername})` : ''} — هنگام استقرار ثبت می‌شود`
+                              : 'ذخیره نشده'}
                       </span>
                     </div>
                     <p className="text-[10px] leading-5 text-slate-500">
                       توجه: توکن Cloudflare اینجا برای استقرار ربات روی حساب Cloudflare شماست و جدا از میزبانی
                       TeleFlow در Freebuff Sites است.
                     </p>
-                    {!cfStatus?.connected && !statusBusy && (
+                    {!cfAvailable && !statusBusy && (
                       <p className="text-amber-300">
-                        برای استقرار، ابتدا در تب «اتصال‌ها» توکن Cloudflare را ذخیره کن.
+                        برای استقرار، ابتدا توکن Cloudflare را یک بار در فرم استقرار وارد کن یا در تب «اتصال‌ها» ذخیره کن.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {!actionsMode && (remembered.bot || remembered.cloudflare) && (
+                  <div className="rounded-lg border border-sky-400/30 bg-sky-400/10 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-semibold text-sky-200">
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
+                      <span>توکن‌ها روی همین مرورگر ذخیره شده‌اند</span>
+                    </div>
+                    <p className="text-sky-200/90 leading-relaxed">
+                      {remembered.bot && remembered.cloudflare
+                        ? 'توکن ربات و توکن Cloudflare یک بار ثبت شده و رمزنگاری‌شده در نشست نگه داشته می‌شوند. کادرهای زیر را خالی بگذار؛ فقط برای تعویض مقدار جدید وارد کن.'
+                        : 'بخشی از توکن‌ها ذخیره شده است؛ فقط توکن باقی‌مانده را وارد کن.'}
+                    </p>
+                    {remembered.botUsername && (
+                      <p className="text-[11px] text-sky-200/80">
+                        ربات تأییدشده:{' '}
+                        <span className="font-mono" dir="ltr">@{remembered.botUsername}</span>
                       </p>
                     )}
                   </div>
@@ -523,10 +617,12 @@ export const DeployView: React.FC<DeployViewProps> = ({
                 <div>
                   <label htmlFor="dp-bot-token" className="block font-medium text-slate-300 mb-1.5">
                     {actionsMode
-                      ? botStatus?.connected
+                      ? botAvailable
                         ? 'توکن ربات تلگرام (ذخیره شده — برای تعویض وارد کن)'
                         : 'توکن ربات تلگرام (یک بار وارد کن تا ذخیره شود)'
-                      : 'توکن ربات تلگرام (از BotFather)'}
+                      : remembered.bot
+                        ? 'توکن ربات تلگرام (ذخیره شده — برای تعویض وارد کن)'
+                        : 'توکن ربات تلگرام (از BotFather)'}
                   </label>
                   <input
                     id="dp-bot-token"
@@ -538,7 +634,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
                     className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
                     dir="ltr"
                   />
-                  {actionsMode && (
+                  {(actionsMode || remembered.bot) && (
                     <div className="mt-1.5 text-[11px] text-slate-500">
                       اگر یک بار ذخیره شده باشد، این کادر را خالی بگذار.
                     </div>
@@ -570,7 +666,11 @@ export const DeployView: React.FC<DeployViewProps> = ({
                         type="password"
                         value={cfApiToken}
                         onChange={(e) => setCfApiToken(e.target.value)}
-                        placeholder="توکن با مجوز محدود Workers Scripts: Edit"
+                        placeholder={
+                          remembered.cloudflare
+                            ? 'ذخیره شده — برای تعویض مقدار جدید وارد کن'
+                            : 'توکن با مجوز محدود Workers Scripts: Edit'
+                        }
                         autoComplete="off"
                         className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
                         dir="ltr"
@@ -584,7 +684,11 @@ export const DeployView: React.FC<DeployViewProps> = ({
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        disabled={verifying || !botToken.trim() || !cfApiToken.trim()}
+                        disabled={
+                          verifying ||
+                          (!botToken.trim() && !remembered.bot) ||
+                          (!cfApiToken.trim() && !remembered.cloudflare)
+                        }
                         onClick={handleVerifyTokens}
                         className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-200 bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] disabled:opacity-50 rounded-lg transition-colors"
                       >
@@ -623,7 +727,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
               </div>
             )}
 
-            {errorMsg && (
+            {errorMsg?.trim() && (
               <div role="alert" className="p-3.5 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-300 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div className="space-y-2 min-w-0">
@@ -670,7 +774,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
-                disabled={deploying || !validation.valid || (actionsMode && !cfStatus?.connected)}
+                disabled={deploying || !validation.valid || (actionsMode && !cfAvailable)}
                 onClick={handleDeploy}
                 className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 disabled:opacity-50 rounded-lg transition-colors"
               >

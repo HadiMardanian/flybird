@@ -254,10 +254,18 @@ export async function handleGithubDeploy(request: Request, env: ApiEnv) {
   }
 
   try {
-    const bot = await resolveBotUsername(session.token, repo, body.botToken?.trim() || undefined);
+    // A token typed in the form wins; otherwise reuse the one sealed in this user's
+    // session, so the Actions path does not ask again either.
+    const bot = await resolveBotUsername(
+      session.token,
+      repo,
+      body.botToken?.trim() || session.deploy?.botToken
+    );
     if ('error' in bot) return bot.error;
 
-    const accountId = (body.accountId ?? '').trim() || (await getRepoVariable(session.token, repo, 'CLOUDFLARE_ACCOUNT_ID'));
+    let accountId =
+      (body.accountId ?? '').trim() ||
+      (await getRepoVariable(session.token, repo, 'CLOUDFLARE_ACCOUNT_ID'));
 
     try {
       await writeRepoFile(
@@ -276,15 +284,25 @@ export async function handleGithubDeploy(request: Request, env: ApiEnv) {
 
     const hasCfSecret = await hasRepoSecret(session.token, repo, 'CLOUDFLARE_API_TOKEN');
     if (!hasCfSecret) {
-      return json(
-        {
-          ok: false,
-          code: 'cloudflare_token_missing',
-          error:
-            'secret با نام CLOUDFLARE_API_TOKEN در این مخزن پیدا نشد. در تب «اتصال‌ها» لینک ساخت توکن کلادفلر را باز کن و توکن را یک بار ذخیره کن.',
-        },
-        400
-      );
+      // The workflow can only read the token from a repository secret, so seed that
+      // secret from the session instead of sending the user back to the form.
+      const storedCfToken = session.deploy?.cfApiToken;
+      if (!storedCfToken) {
+        return json(
+          {
+            ok: false,
+            code: 'cloudflare_token_missing',
+            error:
+              'توکن Cloudflare در این مخزن و در نشست فعلی پیدا نشد. یک بار آن را در فرم استقرار وارد کن تا ذخیره شود و استقرارهای بعدی آن را خودکار بردارند.',
+          },
+          400
+        );
+      }
+      await storeRepoSecret(session.token, repo, 'CLOUDFLARE_API_TOKEN', storedCfToken);
+      if (!accountId && session.deploy?.accountId) {
+        accountId = session.deploy.accountId;
+        await setRepoVariable(session.token, repo, 'CLOUDFLARE_ACCOUNT_ID', accountId);
+      }
     }
 
     const bundle = generateWorkerBundle(parsed.data, {
