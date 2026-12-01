@@ -58,7 +58,7 @@ const Pill: React.FC<{ children: React.ReactNode; tone?: 'sky' | 'emerald' | 'sl
     slate: 'bg-slate-50 text-slate-700 ring-slate-200',
   } as const;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${tones[tone]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -91,6 +91,8 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
   const [cfResult, setCfResult] = useState<CloudflareConnectResult | null>(null);
   const [cfStatus, setCfStatus] = useState<CloudflareStatus | null>(null);
   const [cfStatusBusy, setCfStatusBusy] = useState(false);
+  const [cfStatusError, setCfStatusError] = useState<string | null>(null);
+  const [cfStatusNonce, setCfStatusNonce] = useState(0);
   const [cfEditing, setCfEditing] = useState(false);
 
   const [loadBusy, setLoadBusy] = useState(false);
@@ -119,6 +121,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
     setCfResult(null);
     setCfEditing(false);
     setCfStatus(null);
+    setCfStatusError(null);
     if (!repo) return;
 
     let alive = true;
@@ -127,8 +130,12 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
       .then((data) => {
         if (alive) setCfStatus(data);
       })
-      .catch(() => {
-        if (alive) setCfStatus(null);
+      .catch((error) => {
+        if (!alive) return;
+        setCfStatus(null);
+        setCfStatusError(
+          error instanceof ApiError ? error.message : 'خواندن وضعیت اتصال ناموفق بود.'
+        );
       })
       .finally(() => {
         if (alive) setCfStatusBusy(false);
@@ -136,7 +143,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
     return () => {
       alive = false;
     };
-  }, [repo?.fullName]);
+  }, [repo?.fullName, cfStatusNonce]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -453,27 +460,34 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
           <div className="space-y-6 lg:col-span-5">
             {/* Cloudflare */}
             <Card>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200/70">
-                    <Cloud className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  </span>
-                  <div>
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200/70">
+                  <Cloud className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900">کلودفلر</h2>
-                    <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                      توکن یک بار ذخیره می‌شود و بعد از آن از Secret مخزن خوانده می‌شود.
-                    </p>
+                    <Pill tone={cfStatus?.connected ? 'emerald' : 'slate'}>
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          cfStatus?.connected ? 'bg-emerald-500' : 'bg-slate-300'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {cfStatus?.connected ? 'متصل' : 'متصل نیست'}
+                    </Pill>
                   </div>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                    توکن در Secret همین مخزن نگه‌داری می‌شود؛ فقط یک بار لازم است.
+                  </p>
+                  <p
+                    className="mt-1 truncate font-mono text-[10px] text-slate-400"
+                    dir="ltr"
+                    title={repo?.fullName}
+                  >
+                    {repo?.fullName ?? 'بدون مخزن'}
+                  </p>
                 </div>
-                <Pill tone={cfStatus?.connected ? 'emerald' : 'slate'}>
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      cfStatus?.connected ? 'bg-emerald-500' : 'bg-slate-300'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {cfStatus?.connected ? 'متصل' : 'متصل نیست'}
-                </Pill>
               </div>
 
               {cfStatusBusy && !cfStatus && (
@@ -483,11 +497,23 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                 </p>
               )}
 
+              {!repo && !cfStatusBusy && (
+                <p className="mt-5 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-[11px] leading-5 text-slate-500">
+                  اول مخزن را از ستون کنار انتخاب کن؛ Secret داخل همان مخزن ثبت می‌شود.
+                </p>
+              )}
+
               {cfStatus?.connected && !cfEditing ? (
                 <div className="mt-5 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-900">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" strokeWidth={1.5} aria-hidden="true" />
-                    توکن در این مخزن ذخیره شده است
+                  <div className="flex items-start gap-2 text-[11px] font-semibold text-slate-900">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={1.5} aria-hidden="true" />
+                    <span>
+                      توکن برای مخزن{' '}
+                      <span className="font-mono text-[10px]" dir="ltr">
+                        {repo?.fullName}
+                      </span>{' '}
+                      ذخیره شده است
+                    </span>
                   </div>
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <Pill tone="slate">
@@ -518,6 +544,14 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                     >
                       تعویض توکن
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setCfStatusNonce((value) => value + 1)}
+                      className="inline-flex items-center gap-1 font-medium text-slate-500 transition-colors hover:text-slate-800"
+                    >
+                      <RefreshCw className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                      بررسی دوباره
+                    </button>
                     <a
                       href="https://dash.cloudflare.com/profile/api-tokens"
                       target="_blank"
@@ -531,6 +565,35 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                 </div>
               ) : (
                 <div className="mt-5">
+                  {cfStatusError && (
+                    <div
+                      role="alert"
+                      className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"
+                    >
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                      <span>
+                        وضعیت اتصال خوانده نشد: {cfStatusError}
+                        <button
+                          type="button"
+                          onClick={() => setCfStatusNonce((value) => value + 1)}
+                          className="ms-1 font-semibold underline underline-offset-2"
+                        >
+                          دوباره تلاش کن
+                        </button>
+                      </span>
+                    </div>
+                  )}
+
+                  {cfStatus && !cfStatus.connected && (
+                    <p className="mb-3 text-[11px] leading-5 text-slate-600">
+                      برای مخزن{' '}
+                      <span className="font-mono text-[10px] text-slate-800" dir="ltr">
+                        {repo?.fullName}
+                      </span>{' '}
+                      هنوز توکنی ذخیره نشده است. اگر قبلاً جای دیگری ذخیره کرده‌ای، همان توکن را یک
+                      بار اینجا وارد کن.
+                    </p>
+                  )}
 
                   <form onSubmit={connectCloudflare}>
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-600">
@@ -556,7 +619,8 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                         value={cfToken}
                         onChange={(event) => setCfToken(event.target.value)}
                         placeholder="یک بار paste کن؛ بعد از آن ذخیره می‌شود"
-                        autoComplete="off"
+                        autoComplete="new-password"
+                        spellCheck={false}
                         dir="ltr"
                         className="w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 transition-colors placeholder:font-sans placeholder:text-slate-400 focus:border-sky-600 focus:outline-none"
                       />
@@ -589,12 +653,6 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                       Workers Scripts · Account Settings · Workers KV
                     </span>
                   </div>
-
-                  {!repo && (
-                    <p className="mt-2 text-[10px] leading-5 text-slate-500">
-                      اول مخزن را انتخاب کن؛ Secret داخل همان مخزن ثبت می‌شود.
-                    </p>
-                  )}
                 </div>
               )}
 
