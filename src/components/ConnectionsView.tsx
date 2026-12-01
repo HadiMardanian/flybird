@@ -533,7 +533,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                           aria-hidden="true"
                         />
                         <span>
-                          <span className="font-semibold">کلودفلر این توکن را رد کرد.</span>{' '}}
+                          <span className="font-semibold">کلودفلر این توکن را رد کرد.</span>{' '}
                           {cfStatus.lastDeploy?.reason === 'cloudflare_token_expired'
                             ? 'توکن منقضی شده است.'
                             : cfStatus.lastDeploy?.reason === 'cloudflare_token_disabled'
