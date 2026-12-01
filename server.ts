@@ -42,7 +42,9 @@ async function startServer() {
   });
 
   // Mount Vite middleware in development or static dist in production
-  const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(path.resolve('dist'));
+  // Serve the built SPA whenever dist exists, regardless of NODE_ENV, so a Node
+  // host (e.g. Paasta) that does not set NODE_ENV=production still works.
+  const isProd = fs.existsSync(path.resolve('dist'));
   if (isProd) {
     app.use(express.static(path.resolve('dist')));
     app.get('*', (_req, res) => {
