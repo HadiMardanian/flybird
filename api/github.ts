@@ -602,6 +602,38 @@ export async function handleCloudflareToken(request: Request, env: ApiEnv) {
   }
 }
 
+/**
+ * GET /api/cloudflare/status — whether the repository already holds the token.
+ * Secret values can never be read back, but their presence can, which is what lets the
+ * studio show a connected state instead of asking for a fresh token on every visit.
+ */
+export async function handleCloudflareStatus(request: Request, env: ApiEnv) {
+  const session = await requireSession(request, env);
+  if (!session) return unauthorized();
+
+  const repo = new URL(request.url).searchParams.get('repo') ?? '';
+  if (!REPO_PATH.test(repo)) return json({ ok: false, error: 'مخزن انتخاب‌شده معتبر نیست.' }, 400);
+
+  try {
+    const connected = await hasRepoSecret(session.token, repo, 'CLOUDFLARE_API_TOKEN');
+    const accountId = connected
+      ? await getRepoVariable(session.token, repo, 'CLOUDFLARE_ACCOUNT_ID')
+      : null;
+    return json({
+      ok: true,
+      connected,
+      accountId,
+      secret: { name: 'CLOUDFLARE_API_TOKEN', repo },
+    });
+  } catch (error) {
+    const message =
+      error instanceof GithubError
+        ? error.message
+        : 'بررسی وضعیت secret در گیت‌هاب ناموفق بود.';
+    return json({ ok: false, code: 'github_error', error: message }, 502);
+  }
+}
+
 export const encodeContent = (value: string): string =>
   bytesToBase64(new TextEncoder().encode(value));
 

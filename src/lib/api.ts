@@ -83,6 +83,14 @@ export interface ActionsDeployState {
 
 export interface CloudflareConnectResult {
   accounts: { id: string; name: string }[];
+  accountId?: string | null;
+  secret: { name: string; repo: string };
+}
+
+/** Presence check for the repository secret; the token value itself is never returned. */
+export interface CloudflareStatus {
+  connected: boolean;
+  accountId: string | null;
   secret: { name: string; repo: string };
 }
 

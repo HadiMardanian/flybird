@@ -3,11 +3,11 @@ import {
   AlertCircle,
   ArrowUpRight,
   CheckCircle2,
+  Cloud,
   CloudUpload,
   Download,
   ExternalLink,
   Github,
-  KeyRound,
   Loader2,
   Lock,
   LogOut,
@@ -20,6 +20,7 @@ import { PipelineDocument, pipelineSchema } from '../core/schema';
 import {
   ApiError,
   CloudflareConnectResult,
+  CloudflareStatus,
   FlowSyncState,
   RepoSummary,
   SessionInfo,
@@ -88,6 +89,9 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
   const [cfBusy, setCfBusy] = useState(false);
   const [cfError, setCfError] = useState<string | null>(null);
   const [cfResult, setCfResult] = useState<CloudflareConnectResult | null>(null);
+  const [cfStatus, setCfStatus] = useState<CloudflareStatus | null>(null);
+  const [cfStatusBusy, setCfStatusBusy] = useState(false);
+  const [cfEditing, setCfEditing] = useState(false);
 
   const [loadBusy, setLoadBusy] = useState(false);
   const [loadMessage, setLoadMessage] = useState<string | null>(null);
@@ -108,6 +112,31 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
   useEffect(() => {
     void loadRepos();
   }, [session.user?.login]);
+
+  // The Cloudflare token lives as a repository secret, so ask GitHub whether it is already
+  // stored instead of asking for a fresh token on every visit to this page.
+  useEffect(() => {
+    setCfResult(null);
+    setCfEditing(false);
+    setCfStatus(null);
+    if (!repo) return;
+
+    let alive = true;
+    setCfStatusBusy(true);
+    apiGet<CloudflareStatus>(`/api/cloudflare/status?repo=${encodeURIComponent(repo.fullName)}`)
+      .then((data) => {
+        if (alive) setCfStatus(data);
+      })
+      .catch(() => {
+        if (alive) setCfStatus(null);
+      })
+      .finally(() => {
+        if (alive) setCfStatusBusy(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [repo?.fullName]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -147,6 +176,12 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
         token: cfToken.trim(),
       });
       setCfResult(data);
+      setCfStatus({
+        connected: true,
+        accountId: data.accountId ?? data.accounts[0]?.id ?? null,
+        secret: data.secret,
+      });
+      setCfEditing(false);
       setCfToken('');
     } catch (error) {
       setCfResult(null);
@@ -418,80 +453,150 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
           <div className="space-y-6 lg:col-span-5">
             {/* Cloudflare */}
             <Card>
-              <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200">
-                  <KeyRound className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900">اتصال کلودفلر</h2>
-                  <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                    لینک مستقیم، فرم ساخت توکن را با همان مجوزهای لازم باز می‌کند. توکن بعد از
-                    بررسی، به‌صورت Secret در مخزن ذخیره می‌شود.
-                  </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200/70">
+                    <Cloud className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900">کلودفلر</h2>
+                    <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                      توکن یک بار ذخیره می‌شود و بعد از آن از Secret مخزن خوانده می‌شود.
+                    </p>
+                  </div>
                 </div>
+                <Pill tone={cfStatus?.connected ? 'emerald' : 'slate'}>
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      cfStatus?.connected ? 'bg-emerald-500' : 'bg-slate-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {cfStatus?.connected ? 'متصل' : 'متصل نیست'}
+                </Pill>
               </div>
 
-              <ol className="mt-5 space-y-3 text-[11px] leading-5 text-slate-600">
-                <li className="flex gap-2.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-semibold text-white">۱</span>
-                  <span className="flex-1">
-                    صفحه ساخت توکن را باز کن (مجوزها از پیش انتخاب شده‌اند):
+              {cfStatusBusy && !cfStatus && (
+                <p className="mt-5 flex items-center gap-2 text-[11px] text-slate-500" role="status">
+                  <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+                  بررسی اینکه توکن قبلاً ذخیره شده یا نه…
+                </p>
+              )}
+
+              {cfStatus?.connected && !cfEditing ? (
+                <div className="mt-5 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-900">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" strokeWidth={1.5} aria-hidden="true" />
+                    توکن در این مخزن ذخیره شده است
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <Pill tone="slate">
+                      <span className="font-mono" dir="ltr">
+                        {cfStatus.secret.name}
+                      </span>
+                    </Pill>
+                    {(cfResult?.accounts[0]?.name || cfStatus.accountId) && (
+                      <Pill tone="slate">
+                        <span className="font-mono" dir="ltr">
+                          {cfResult?.accounts[0]?.name ?? `${cfStatus.accountId?.slice(0, 10)}…`}
+                        </span>
+                      </Pill>
+                    )}
+                  </div>
+                  <p className="mt-3 text-[10px] leading-5 text-slate-500">
+                    گیت‌هاب مقدار Secret را به هیچ برنامه‌ای برنمی‌گرداند؛ استودیو فقط وجود آن را
+                    می‌بیند. تا وقتی خودت لغوش نکنی، دوباره خواسته نمی‌شود.
+                  </p>
+                  <div className="mt-3.5 flex flex-wrap items-center gap-3 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCfEditing(true);
+                        setCfError(null);
+                      }}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                      تعویض توکن
+                    </button>
+                    <a
+                      href="https://dash.cloudflare.com/profile/api-tokens"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-slate-500 transition-colors hover:text-slate-800"
+                    >
+                      مدیریت توکن‌ها در کلودفلر
+                      <ArrowUpRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5">
+
+                  <form onSubmit={connectCloudflare}>
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-600">
+                      <label htmlFor="cf-token">توکن API کلودفلر</label>
+                      {cfEditing && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCfEditing(false);
+                            setCfToken('');
+                            setCfError(null);
+                          }}
+                          className="text-[10px] font-normal text-slate-500 transition-colors hover:text-slate-800"
+                        >
+                          انصراف
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input
+                        id="cf-token"
+                        type="password"
+                        value={cfToken}
+                        onChange={(event) => setCfToken(event.target.value)}
+                        placeholder="یک بار paste کن؛ بعد از آن ذخیره می‌شود"
+                        autoComplete="off"
+                        dir="ltr"
+                        className="w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 transition-colors placeholder:font-sans placeholder:text-slate-400 focus:border-sky-600 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!repo || cfBusy || cfToken.trim().length < 20}
+                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
+                      >
+                        {cfBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+                        ) : (
+                          <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        )}
+                        {cfBusy ? 'در حال بررسی…' : 'ذخیره و اتصال'}
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
                     <a
                       href={cloudflareTokenUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-800 transition-colors hover:bg-slate-100"
+                      className="inline-flex items-center gap-1 font-medium text-sky-700 transition-colors hover:text-sky-800"
                     >
-                      <span className="flex items-center gap-1.5">
-                        <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        ساخت توکن در داشبورد کلودفلر
-                      </span>
-                      <span className="font-mono text-[10px] text-slate-500" dir="ltr">
-                        workers_scripts · account_settings · workers_kv_storage
-                      </span>
+                      <ArrowUpRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                      ساخت توکن با مجوزهای آماده
                     </a>
-                  </span>
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-semibold text-white">۲</span>
-                  <span>توکن ساخته‌شده را کپی کن و پایین paste کن.</span>
-                </li>
-              </ol>
+                    <span className="leading-5 text-slate-400">
+                      Workers Scripts · Account Settings · Workers KV
+                    </span>
+                  </div>
 
-              <form onSubmit={connectCloudflare} className="mt-4 space-y-3">
-                <div>
-                  <label htmlFor="cf-token" className="mb-1.5 block text-[11px] font-medium text-slate-600">
-                    Cloudflare API Token
-                  </label>
-                  <input
-                    id="cf-token"
-                    type="password"
-                    value={cfToken}
-                    onChange={(event) => setCfToken(event.target.value)}
-                    placeholder="cf token"
-                    autoComplete="off"
-                    dir="ltr"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={!repo || cfBusy || cfToken.trim().length < 20}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-sky-800 disabled:opacity-40"
-                >
-                  {cfBusy ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
-                  ) : (
-                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  {!repo && (
+                    <p className="mt-2 text-[10px] leading-5 text-slate-500">
+                      اول مخزن را انتخاب کن؛ Secret داخل همان مخزن ثبت می‌شود.
+                    </p>
                   )}
-                  {cfBusy ? 'در حال بررسی و ذخیره…' : 'اتصال و ذخیره Secret'}
-                </button>
-                {!repo && (
-                  <p className="text-[10px] leading-5 text-slate-500">
-                    ابتدا مخزن را انتخاب کن؛ Secret باید داخل همان مخزن ثبت شود.
-                  </p>
-                )}
-              </form>
+                </div>
+              )}
 
               {cfError && (
                 <div role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
@@ -500,23 +605,6 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                 </div>
               )}
 
-              {cfResult && (
-                <div role="status" className="mt-3 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-[11px] text-emerald-900">
-                  <div className="flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                    اتصال برقرار شد
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Pill tone="emerald">
-                      <span dir="ltr">{cfResult.secret.name}</span>
-                    </Pill>
-                    <Pill tone="emerald">{cfResult.secret.repo}</Pill>
-                  </div>
-                  {cfResult.accounts[0] && (
-                    <div className="text-emerald-800">حساب: {cfResult.accounts[0].name}</div>
-                  )}
-                </div>
-              )}
             </Card>
 
             {/* Sync */}
