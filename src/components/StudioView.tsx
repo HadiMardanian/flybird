@@ -215,10 +215,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
               target: c.to,
               type: 'smoothstep',
               label: c.label || `شرط ${idx + 1}`,
-              labelStyle: { fontSize: 11, fill: '#0369a1', fontFamily: 'Vazirmatn' },
-              labelBgStyle: { fill: '#f0f9ff', stroke: '#bae6fd' },
-              style: { stroke: '#0284c7', strokeWidth: 1.75 },
-              markerEnd: { type: MarkerType.ArrowClosed, color: '#0284c7', width: 16, height: 16 },
+              labelStyle: { fontSize: 11, fill: '#7dd3fc', fontFamily: 'Vazirmatn' },
+              labelBgStyle: { fill: '#0f1219', stroke: 'rgba(56,189,248,0.35)' },
+              style: { stroke: '#38bdf8', strokeWidth: 1.75 },
+              markerEnd: { type: MarkerType.ArrowClosed, color: '#38bdf8', width: 16, height: 16 },
             });
           }
         });
@@ -234,8 +234,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 source: node.id,
                 target: btn.target,
                 type: 'smoothstep',
-                style: { stroke: '#94a3b8', strokeWidth: 1.25, strokeDasharray: '4 4' },
-                markerEnd: { type: MarkerType.ArrowClosed, color: '#94a3b8', width: 14, height: 14 },
+                style: { stroke: '#64748b', strokeWidth: 1.25, strokeDasharray: '4 4' },
+                markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 },
               });
             }
           });
@@ -471,10 +471,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Contextual Workspace Toolbar */}
-      <div className="h-12 bg-white border-b border-slate-200 px-5 flex items-center justify-between gap-4 shrink-0">
+      <div className="h-12 bg-[#0f1219] border-b border-white/[0.07] px-5 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="flex items-center gap-2 text-xs text-slate-600 min-w-0">
-            <span className="font-semibold text-slate-900 truncate max-w-[200px]">
+          <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
+            <span className="font-semibold text-white truncate max-w-[200px]">
               {pipeline.meta.name}
             </span>
             <span aria-hidden="true" className="text-slate-300">
@@ -489,7 +489,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </span>
           </div>
 
-          <div className="h-4 w-px bg-slate-200" aria-hidden="true" />
+          <div className="h-4 w-px bg-white/10" aria-hidden="true" />
 
           {/* Template Picker */}
           <div ref={templatesPopoverRef} className="relative">
@@ -501,9 +501,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 setShowTemplatesPopover((v) => !v);
                 setShowHistoryPopover(false);
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
             >
-              <Layers className="w-3.5 h-3.5 text-slate-500" />
+              <Layers className="w-3.5 h-3.5 text-slate-400" />
               <span>قالب‌های فارسی</span>
             </button>
             {showTemplatesPopover && (
@@ -511,9 +511,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 id="studio-templates-popover"
                 role="group"
                 aria-label="قالب‌های آماده"
-                className="absolute right-0 mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1"
+                className="absolute right-0 mt-1.5 w-80 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
               >
-                <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-500 border-b border-slate-100">
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-white/[0.07]">
                   انتخاب قالب آماده (جایگزینی روی بوم)
                 </div>
                 {PERSIAN_TEMPLATES.map((tpl) => (
@@ -525,13 +525,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       setSelectedNodeId(tpl.pipeline.nodes[1]?.id ?? tpl.pipeline.nodes[0]?.id ?? null);
                       setShowTemplatesPopover(false);
                     }}
-                    className="w-full text-right p-2.5 rounded-lg hover:bg-slate-50 transition-colors block"
+                    className="w-full text-right p-2.5 rounded-lg hover:bg-white/[0.05] transition-colors block"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-900">{tpl.name}</span>
-                      <span className="text-[11px] text-slate-500">{tpl.category}</span>
+                      <span className="text-xs font-semibold text-slate-100">{tpl.name}</span>
+                      <span className="text-[11px] text-slate-400">{tpl.category}</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{tpl.summary}</p>
+                    <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">{tpl.summary}</p>
                   </button>
                 ))}
               </div>
@@ -548,9 +548,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 setShowHistoryPopover((v) => !v);
                 setShowTemplatesPopover(false);
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
             >
-              <History className="w-3.5 h-3.5 text-slate-500" />
+              <History className="w-3.5 h-3.5 text-slate-400" />
               <span className="tabular-nums">نسخه‌ها ({snapshots.length})</span>
             </button>
             {showHistoryPopover && (
@@ -558,16 +558,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 id="studio-history-popover"
                 role="group"
                 aria-label="تاریخچه نسخه‌ها"
-                className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1"
+                className="absolute right-0 mt-1.5 w-72 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
               >
-                <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-500 border-b border-slate-100">
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-white/[0.07]">
                   تاریخچه نسخه‌های پایپ‌لاین
                 </div>
-                <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                <div className="max-h-60 overflow-y-auto divide-y divide-white/[0.06]">
                   {snapshots.map((snap) => (
                     <div key={snap.version} className="p-2 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
-                        <div className="font-medium text-slate-800 truncate">{snap.note}</div>
+                        <div className="font-medium text-slate-200 truncate">{snap.note}</div>
                         <div className="text-[11px] text-slate-500 font-mono tabular-nums" dir="ltr">
                           #{snap.hash} · {snap.savedAt}
                         </div>
@@ -584,7 +584,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           onRestoreSnapshot(snap.version);
                           setShowHistoryPopover(false);
                         }}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-50 rounded transition-colors shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-400/10 rounded transition-colors shrink-0"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>بازگردانی</span>
@@ -599,15 +599,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Right Controls: MiniMap Toggle, Auto-layout, Save Snapshot, Validation Toggle */}
         <div className="flex items-center gap-2 shrink-0">
-          <span role="status" className="text-xs text-emerald-700 font-medium">{saveToast}</span>
+          <span role="status" className="text-xs text-emerald-300 font-medium">{saveToast}</span>
           <button
             type="button"
             aria-pressed={showMiniMap}
             onClick={() => setShowMiniMap((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
               showMiniMap
-                ? 'text-sky-800 bg-sky-50 border-sky-200 hover:bg-sky-100'
-                : 'text-slate-600 bg-white border-slate-200 hover:bg-slate-50'
+                ? 'text-sky-300 bg-sky-400/10 border-sky-400/30 hover:bg-sky-400/20'
+                : 'text-slate-400 bg-transparent border-white/10 hover:bg-white/[0.06]'
             }`}
             title="نمایش یا مخفی‌سازی نقشه کوچک بوم (کلید میانبر M)"
           >
@@ -618,16 +618,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <button
             type="button"
             onClick={handleAutoArrange}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
           >
-            <LayoutGrid className="w-3.5 h-3.5 text-slate-500" />
+            <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
             <span>چیدمان خودکار</span>
           </button>
 
           <button
             type="button"
             onClick={triggerSaveSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-md transition-colors whitespace-nowrap"
           >
             <Save className="w-3.5 h-3.5" />
             <span>ذخیره نسخه</span>
@@ -638,10 +638,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onClick={() => setShowValidationDrawer((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
               validation.metrics.errorCount > 0
-                ? 'text-red-700 border-red-200 bg-red-50 hover:bg-red-100'
+                ? 'text-red-300 border-red-500/30 bg-red-500/10 hover:bg-red-500/20'
                 : validation.metrics.warningCount > 0
-                  ? 'text-amber-800 border-amber-200 bg-amber-50 hover:bg-amber-100'
-                  : 'text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100'
+                  ? 'text-amber-300 border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/20'
+                  : 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10 hover:bg-emerald-400/20'
             }`}
           >
             {validation.metrics.errorCount > 0 ? (
@@ -670,9 +670,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
       {/* Main 3-Pane Visual Builder */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Right Sidebar (RTL start): Node Palette */}
-        <aside className="w-[248px] bg-white border-l border-slate-200 flex flex-col overflow-y-auto shrink-0">
-          <div className="px-4 py-3 border-b border-slate-100">
-            <h2 className="text-xs font-semibold text-slate-900">پالت گره‌های پایپ‌لاین</h2>
+        <aside className="w-[248px] bg-[#0f1219] border-l border-white/[0.07] flex flex-col overflow-y-auto shrink-0">
+          <div className="px-4 py-3 border-b border-white/[0.07]">
+            <h2 className="text-xs font-semibold text-white">پالت گره‌های پایپ‌لاین</h2>
             <p className="text-[11px] text-slate-500 mt-0.5">برای افزودن به بوم کلیک کنید</p>
           </div>
 
@@ -682,19 +682,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
               return (
                 <div key={cat.key} className="space-y-1.5">
                   <div className="px-1 text-[11px] font-semibold text-slate-500">{cat.label}</div>
+                  {/* category label unchanged */}
                   <div className="space-y-1">
                     {items.map((item) => (
                       <button
                         key={item.type}
                         type="button"
                         onClick={() => handleAddNode(item.type)}
-                        className="w-full text-right p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition-colors group"
+                        className="w-full text-right p-2.5 rounded-lg border border-white/[0.08] hover:border-sky-400/50 hover:bg-sky-400/[0.06] transition-colors group"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-800 group-hover:text-sky-900">
+                          <span className="text-xs font-semibold text-slate-200 group-hover:text-sky-300">
                             {item.titleFa}
                           </span>
-                          <Plus className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-700 shrink-0" />
+                          <Plus className="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-400 shrink-0" />
                         </div>
                         <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                           {item.subtitle}
@@ -709,7 +710,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </aside>
 
         {/* Center Canvas + Bottom Validation Drawer */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[#FAFAFB] relative">
+        <div className="flex-1 flex flex-col min-w-0 bg-[#0b0d12] relative">
           <div className="flex-1 min-h-0 relative overflow-hidden" dir="ltr">
             <ReactFlow
               nodes={flowNodes}
@@ -730,7 +731,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               maxZoom={1.5}
               proOptions={PRO_OPTIONS}
             >
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#cbd5e1" />
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#262c3a" />
               <Controls position="bottom-left" />
               {showMiniMap && (
                 <MiniMap
@@ -745,22 +746,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
           {/* Collapsible Pre-Deploy Validation Drawer */}
           {showValidationDrawer && (
-            <div className="h-52 bg-white border-t border-slate-200 flex flex-col shrink-0">
-              <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
-                <div className="text-xs font-semibold text-slate-900">
+            <div className="h-52 bg-[#0f1219] border-t border-white/[0.07] flex flex-col shrink-0">
+              <div className="px-4 py-2.5 border-b border-white/[0.07] flex items-center justify-between">
+                <div className="text-xs font-semibold text-white">
                   گزارش اعتبارسنجی پیش از استقرار (۱۰ قانون فنی و امنیتی)
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowValidationDrawer(false)}
-                  className="text-xs text-slate-500 hover:text-slate-800"
+                  className="text-xs text-slate-400 hover:text-slate-200"
                 >
                   بستن
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+              <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
                 {validation.issues.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-emerald-700 flex items-center justify-center gap-2">
+                  <div className="p-6 text-center text-xs text-emerald-300 flex items-center justify-center gap-2">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>تمامی ۱۰ قانون اعتبارسنجی (گراف، چرخه، SSRF، سقف ۴٬۰۹۶ کاراکتر و ۶۴ بایت دکمه) با موفقیت پاس شدند.</span>
                   </div>
@@ -768,16 +769,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   validation.issues.map((iss) => (
                     <div
                       key={iss.id}
-                      className="px-4 py-2.5 flex items-start justify-between gap-4 hover:bg-slate-50 text-xs"
+                      className="px-4 py-2.5 flex items-start justify-between gap-4 hover:bg-white/[0.03] text-xs"
                     >
                       <div className="flex items-start gap-2.5">
                         {iss.severity === 'error' ? (
-                          <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
+                          <AlertCircle className="w-4 h-4 text-red-400 mt-0.5 shrink-0" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                          <AlertTriangle className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
                         )}
                         <div>
-                          <div className="text-slate-900 font-medium">{iss.message}</div>
+                          <div className="text-slate-100 font-medium">{iss.message}</div>
                           {iss.hint && <div className="text-[11px] text-slate-500 mt-0.5">{iss.hint}</div>}
                         </div>
                       </div>
@@ -787,7 +788,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedNodeId(iss.nodeId!)}
-                            className="text-sky-700 hover:underline font-mono text-[11px]"
+                            className="text-sky-300 hover:underline font-mono text-[11px]"
                             dir="ltr"
                           >
                             {iss.nodeId}

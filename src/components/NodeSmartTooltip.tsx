@@ -131,17 +131,17 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
         transform: coords.ready ? 'translate3d(0, 0, 0)' : initialShift,
         transition: 'opacity 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1)',
       }}
-      className="pointer-events-none absolute z-40 bg-white border border-slate-300 rounded-xl shadow-lg shadow-slate-900/10 overflow-hidden"
+      className="pointer-events-none absolute z-40 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 overflow-hidden"
     >
       {/* Header: Title + Unboxed Metadata */}
-      <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 space-y-1">
+      <div className="px-4 py-3 bg-white/[0.03] border-b border-white/[0.07] space-y-1">
         <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-medium text-slate-700 truncate">{catalog.titleFa}</span>
+            <span className="font-medium text-slate-300 truncate">{catalog.titleFa}</span>
             {isFallback && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-700 font-medium">گره جایگزین</span>
+                <span className="text-amber-300 font-medium">گره جایگزین</span>
               </>
             )}
           </div>
@@ -149,19 +149,19 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
             {node.id}
           </span>
         </div>
-        <div className="text-sm font-semibold text-slate-900 leading-snug truncate">
+        <div className="text-sm font-semibold text-white leading-snug truncate">
           {node.label || catalog.defaultLabel}
         </div>
         <p className="text-[11px] text-slate-500 leading-relaxed">{catalog.subtitle}</p>
       </div>
 
       {/* Parameter Specifications & Current Values */}
-      <div className="px-4 py-3 divide-y divide-slate-100">
+      <div className="px-4 py-3 divide-y divide-white/[0.06]">
         {params.map((param) => (
           <div key={param.key} className="py-2 first:pt-0 last:pb-0 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-xs font-semibold text-slate-800 truncate">
+                <span className="text-xs font-semibold text-slate-200 truncate">
                   {param.labelFa}
                 </span>
                 <span className="font-mono text-[11px] text-slate-500 shrink-0" dir="ltr">
@@ -172,9 +172,9 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
                 <span
                   className={`font-mono text-[11px] tabular-nums shrink-0 ${
                     param.status === 'error'
-                      ? 'text-red-600 font-semibold'
+                      ? 'text-red-300 font-semibold'
                       : param.status === 'warning'
-                        ? 'text-amber-700 font-semibold'
+                        ? 'text-amber-300 font-semibold'
                         : 'text-slate-500'
                   }`}
                 >
@@ -190,11 +190,11 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
                 param.isUnset
                   ? 'text-slate-500 italic'
                   : param.status === 'error'
-                    ? 'text-red-700 font-medium'
+                    ? 'text-red-300 font-medium'
                     : param.status === 'warning'
-                      ? 'text-amber-800 font-medium'
-                      : 'text-slate-900'
-              } ${param.isMono ? 'font-mono text-[11px] text-left bg-slate-50 px-2 py-1 rounded border border-slate-200/80' : ''}`}
+                      ? 'text-amber-300 font-medium'
+                      : 'text-slate-200'
+              } ${param.isMono ? 'font-mono text-[11px] text-left bg-white/[0.04] px-2 py-1 rounded border border-white/10' : ''}`}
               dir={param.isMono ? 'ltr' : 'rtl'}
             >
               {param.value}
@@ -204,22 +204,22 @@ export const NodeSmartTooltip: React.FC<NodeSmartTooltipProps> = ({
       </div>
 
       {/* Validation Status Footer */}
-      <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 space-y-1.5">
+      <div className="px-4 py-2.5 bg-white/[0.02] border-t border-white/[0.07] space-y-1.5">
         {errorIssues.length === 0 && warningIssues.length === 0 ? (
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>پیکربندی گره معتبر و آماده استقرار است.</span>
           </div>
         ) : (
           <div className="space-y-1.5">
             {errorIssues.slice(0, 2).map((iss) => (
-              <div key={iss.id} className="flex items-start gap-1.5 text-[11px] text-red-700 leading-snug">
+              <div key={iss.id} className="flex items-start gap-1.5 text-[11px] text-red-300 leading-snug">
                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{iss.message}</span>
               </div>
             ))}
             {warningIssues.slice(0, 2).map((iss) => (
-              <div key={iss.id} className="flex items-start gap-1.5 text-[11px] text-amber-800 leading-snug">
+              <div key={iss.id} className="flex items-start gap-1.5 text-[11px] text-amber-300 leading-snug">
                 <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{iss.message}</span>
               </div>

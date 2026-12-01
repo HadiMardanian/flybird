@@ -84,11 +84,11 @@ export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) 
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#FAFAFB]">
+    <div className="flex-1 overflow-y-auto bg-[#0B0D12]">
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">سهمیه‌های پلن رایگان و محافظ‌های فنی</h1>
-          <p className="text-sm text-slate-600 mt-1.5">
+          <h1 className="text-2xl font-bold text-slate-50">سهمیه‌های پلن رایگان و محافظ‌های فنی</h1>
+          <p className="text-sm text-slate-400 mt-1.5">
             تطابق زنده پایپ‌لاین «{pipeline.meta.name}» با محدودیت‌های رسمی Cloudflare و Telegram Bot API (بررسی‌شده در{' '}
             {PLATFORM_LIMITS.auditedDateFa})
           </p>
@@ -97,22 +97,22 @@ export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) 
         {/* Current Pipeline Live Compliance Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {liveChecks.map((item) => (
-            <div key={item.label} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+            <div key={item.label} className="bg-[#12151d] border border-white/[0.07] rounded-xl p-5 space-y-2 shadow-lg shadow-black/30">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-600">{item.label}</span>
+                <span className="text-xs font-medium text-slate-400">{item.label}</span>
                 {item.status === 'ok' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
                 ) : item.status === 'warn' ? (
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
                 )}
               </div>
-              <div className="text-xl font-semibold text-slate-900 font-mono tabular-nums" dir="ltr">
+              <div className="text-xl font-semibold text-slate-50 font-mono tabular-nums" dir="ltr">
                 {item.value}
               </div>
-              <div className="text-[11px] font-medium text-slate-700">{item.limit}</div>
-              <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
+              <div className="text-[11px] font-medium text-slate-300">{item.limit}</div>
+              <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-white/[0.07]">
                 {item.note}
               </p>
             </div>
@@ -120,25 +120,25 @@ export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) 
         </div>
 
         {/* Cloudflare Limits Table */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h2 className="text-sm font-semibold text-slate-900">محدودیت‌های رسمی Cloudflare Workers (پلن رایگان)</h2>
+        <div className="bg-[#0f1219] border border-white/[0.07] rounded-xl overflow-hidden shadow-lg shadow-black/30">
+          <div className="px-6 py-4 border-b border-white/[0.07]">
+            <h2 className="text-sm font-semibold text-slate-100">محدودیت‌های رسمی Cloudflare Workers (پلن رایگان)</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-right">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-white/[0.04] border-b border-white/[0.07] text-slate-400">
                 <tr>
                   <th className="py-2.5 px-5 font-medium w-48">منبع</th>
                   <th className="py-2.5 px-5 font-medium w-64">سقف رسمی پلن رایگان</th>
                   <th className="py-2.5 px-5 font-medium">اثر بر معماری تلگرافلو</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/[0.07]">
                 {cloudflareRows.map(([res, limit, impact]) => (
-                  <tr key={res} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-5 font-semibold text-slate-900">{res}</td>
-                    <td className="py-3 px-5 text-slate-700 tabular-nums">{limit}</td>
-                    <td className="py-3 px-5 text-slate-600 leading-relaxed">{impact}</td>
+                  <tr key={res} className="hover:bg-white/[0.03] transition-colors">
+                    <td className="py-3 px-5 font-semibold text-slate-100">{res}</td>
+                    <td className="py-3 px-5 text-slate-300 tabular-nums">{limit}</td>
+                    <td className="py-3 px-5 text-slate-400 leading-relaxed">{impact}</td>
                   </tr>
                 ))}
               </tbody>
@@ -147,25 +147,25 @@ export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) 
         </div>
 
         {/* Telegram Limits Table */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h2 className="text-sm font-semibold text-slate-900">محدودیت‌های رسمی Telegram Bot API</h2>
+        <div className="bg-[#0f1219] border border-white/[0.07] rounded-xl overflow-hidden shadow-lg shadow-black/30">
+          <div className="px-6 py-4 border-b border-white/[0.07]">
+            <h2 className="text-sm font-semibold text-slate-100">محدودیت‌های رسمی Telegram Bot API</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-right">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-white/[0.04] border-b border-white/[0.07] text-slate-400">
                 <tr>
                   <th className="py-2.5 px-5 font-medium w-48">محدودیت</th>
                   <th className="py-2.5 px-5 font-medium w-64">مقدار رسمی</th>
                   <th className="py-2.5 px-5 font-medium">پیاده‌سازی در موتور مفسر</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/[0.07]">
                 {telegramRows.map(([res, limit, impact]) => (
-                  <tr key={res} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-5 font-semibold text-slate-900">{res}</td>
-                    <td className="py-3 px-5 text-slate-700 tabular-nums">{limit}</td>
-                    <td className="py-3 px-5 text-slate-600 leading-relaxed">{impact}</td>
+                  <tr key={res} className="hover:bg-white/[0.03] transition-colors">
+                    <td className="py-3 px-5 font-semibold text-slate-100">{res}</td>
+                    <td className="py-3 px-5 text-slate-300 tabular-nums">{limit}</td>
+                    <td className="py-3 px-5 text-slate-400 leading-relaxed">{impact}</td>
                   </tr>
                 ))}
               </tbody>
@@ -244,21 +244,21 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#FAFAFB]">
+    <div className="flex-1 overflow-y-auto bg-[#0B0D12]">
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">سند استاندارد Pipeline JSON و خروجی Worker</h1>
-            <p className="text-sm text-slate-600 mt-1">
+            <h1 className="text-2xl font-bold text-slate-50">سند استاندارد Pipeline JSON و خروجی Worker</h1>
+            <p className="text-sm text-slate-400 mt-1">
               منطق ربات به صورت داده خالص (JSON نسخه‌دار) است و توسط یک مفسر ثابت روی Cloudflare Workers اجرا می‌شود.
             </p>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start">
+          <div className="flex items-center gap-1 p-1 bg-white/[0.06] border border-white/[0.07] rounded-lg self-start">
             <button
               type="button"
               onClick={() => setSubTab('pipeline')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                subTab === 'pipeline' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                subTab === 'pipeline' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               pipeline.json (قابل ویرایش)
@@ -267,7 +267,7 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
               type="button"
               onClick={() => setSubTab('worker')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                subTab === 'worker' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                subTab === 'worker' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               worker.mjs (مفسر ESM)
@@ -276,7 +276,7 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
               type="button"
               onClick={() => setSubTab('wrangler')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                subTab === 'wrangler' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                subTab === 'wrangler' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               wrangler.toml
@@ -284,10 +284,10 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
-            <div className="flex items-center gap-3 text-xs text-slate-600 font-mono" dir="ltr">
-              <span className="font-semibold text-slate-900">{activeFilename}</span>
+        <div className="bg-[#0f1219] border border-white/[0.07] rounded-xl overflow-hidden shadow-lg shadow-black/30">
+          <div className="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3 bg-white/[0.03]">
+            <div className="flex items-center gap-3 text-xs text-slate-400 font-mono" dir="ltr">
+              <span className="font-semibold text-sky-300">{activeFilename}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">build #{bundle.buildHash}</span>
               <span aria-hidden="true">·</span>
@@ -298,7 +298,7 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
                 <button
                   type="button"
                   onClick={handleApplyPipelineJson}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-sky-700 hover:bg-sky-800 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-md transition-colors"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>اعمال روی بوم</span>
@@ -307,15 +307,15 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-md transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-white/[0.06] border border-white/10 hover:bg-white/[0.1] hover:text-slate-100 rounded-md transition-colors"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'کپی شد' : 'کپی'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-md transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-white/[0.06] border border-white/10 hover:bg-white/[0.1] hover:text-slate-100 rounded-md transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>دانلود فایل</span>
@@ -324,12 +324,12 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
           </div>
 
           {jsonError && (
-            <div role="alert" className="px-5 py-2.5 bg-red-50 border-b border-red-200 text-xs text-red-700">
+            <div role="alert" className="px-5 py-2.5 bg-red-500/10 border-b border-red-500/30 text-xs text-red-300">
               {jsonError}
             </div>
           )}
           {appliedMsg && (
-            <div role="status" className="px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-800">
+            <div role="status" className="px-5 py-2.5 bg-emerald-400/10 border-b border-emerald-400/30 text-xs text-emerald-300">
               {appliedMsg}
             </div>
           )}
@@ -340,12 +340,12 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
               value={draftJson}
               onChange={(e) => setDraftJson(e.target.value)}
               spellCheck={false}
-              className="w-full h-[540px] p-5 font-mono text-xs leading-relaxed text-slate-800 bg-white focus:outline-none resize-none"
+              className="w-full h-[540px] p-5 font-mono text-xs leading-relaxed text-slate-300 bg-[#12151d] focus:outline-none resize-none"
               dir="ltr"
             />
           ) : (
             <pre
-              className="w-full h-[540px] p-5 font-mono text-xs leading-relaxed text-slate-800 bg-white overflow-auto"
+              className="w-full h-[540px] p-5 font-mono text-xs leading-relaxed text-slate-300 bg-[#12151d] overflow-auto"
               dir="ltr"
             >
               {activeCode}

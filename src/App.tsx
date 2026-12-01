@@ -259,9 +259,9 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#FAFAFB]">
-        <div className="flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-sky-600" aria-hidden="true" />
+      <div className="flex h-screen w-screen items-center justify-center bg-[#0B0D12]">
+        <div className="flex items-center gap-3 text-sm text-slate-400">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-sky-400" aria-hidden="true" />
           در حال بررسی نشست…
         </div>
       </div>
@@ -282,7 +282,7 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#FAFAFB] text-slate-900 overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[#0B0D12] text-slate-200 overflow-hidden">
       <TopNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
