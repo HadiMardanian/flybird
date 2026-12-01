@@ -45,7 +45,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
   if (!node) {
     return (
-      <aside className="w-[330px] bg-[#0f1219] border-r border-white/[0.07] flex flex-col overflow-y-auto shrink-0">
+      <aside className="w-full md:w-[330px] bg-[#0f1219] border-r border-white/[0.07] flex flex-col overflow-y-auto shrink-0">
         <div className="p-4 border-b border-white/[0.07]">
           <h2 className="text-sm font-semibold text-white">تنظیمات کلی پایپ‌لاین</h2>
           <p className="text-xs text-slate-400 mt-1">
@@ -271,7 +271,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
   const updateSwitchCases = (cases: SwitchCase[]) => updateConfig({ cases });
 
   return (
-    <aside className="w-[340px] bg-[#0f1219] border-r border-white/[0.07] flex flex-col overflow-y-auto shrink-0">
+    <aside className="w-full md:w-[340px] bg-[#0f1219] border-r border-white/[0.07] flex flex-col overflow-y-auto shrink-0">
       <div className="p-4 border-b border-white/[0.07] flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[11px] text-slate-400">{catalog.titleFa}</div>

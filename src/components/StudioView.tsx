@@ -678,7 +678,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             showMobilePalette
               ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto'
               : 'hidden'
-          } md:static md:flex md:w-[248px] md:max-h-none md:rounded-none bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch`}
+          } md:static md:flex md:w-[248px] md:max-h-none md:rounded-none md:overflow-y-auto md:min-h-0 bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch`}
         >
           {showMobilePalette && (
             <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
