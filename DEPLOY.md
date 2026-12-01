@@ -24,11 +24,31 @@ auto-detected"). The provided `Dockerfile` builds the SPA and compiles
    - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (only for GitHub OAuth
      login; personal-access-token login works without them)
    - Do **not** set `PORT` manually; Paasta injects it.
+   - `APP_ORIGIN` (optional). If set, it must exactly match the public origin
+     you browse the app from (e.g. `https://flybird.neda1.paasta.app`). A
+     mismatch causes GitHub's "redirect_uri is not associated with this
+     application" error. If unsure, leave it unset and the app falls back to
+     the request origin.
 4. Trigger a deploy and check the build logs for `npm run build` success.
 5. Verify:
    - `GET https://<your-app>.paasta.app/` returns the SPA (HTTP 200).
    - `POST https://<your-app>.paasta.app/api/auth/token` returns JSON
      (HTTP 400 for an invalid token, not 404).
+
+## GitHub OAuth callback URL
+
+The OAuth flow redirects to `{origin}/github_callback`. Whatever domain you
+browse the app from must be registered as a callback URL on the GitHub OAuth
+App (Settings → Developer settings → OAuth Apps → your app → "Authorization
+callback URL", up to 10 URLs are allowed):
+
+- `http://localhost:3000/github_callback` (local dev)
+- `https://flybird.neda1.paasta.app/github_callback` (Paasta)
+- `https://flybird.freebuff.site/github_callback` (Freebuff preview/production, if used)
+
+If you see "The redirect_uri is not associated with this application", the
+current origin is not in that list — add it (or, as a workaround, log in with
+a personal access token instead of "ورود با گیت‌هاب").
 
 ## Local reproduction
 
