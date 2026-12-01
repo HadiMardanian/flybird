@@ -102,6 +102,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [showMobilePalette, setShowMobilePalette] = useState(false);
   const [showMobileInspector, setShowMobileInspector] = useState(false);
 
+  // Refs + focus management for the mobile bottom-sheet drawers (a11y).
+  const paletteDrawerRef = useRef<HTMLElement | null>(null);
+  const inspectorDrawerRef = useRef<HTMLDivElement | null>(null);
+  const lastFocusBeforeDrawerRef = useRef<HTMLElement | null>(null);
+
   const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
   const historyPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -112,6 +117,37 @@ export const StudioView: React.FC<StudioViewProps> = ({
       // ignore storage errors
     }
   }, [showMiniMap]);
+
+  // Mobile drawer a11y: body scroll lock + focus restore + Escape to close.
+  useEffect(() => {
+    const open = showMobilePalette || showMobileInspector;
+    if (!open) return;
+    lastFocusBeforeDrawerRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    // Move focus into the drawer's close button.
+    const ref = showMobilePalette ? paletteDrawerRef : inspectorDrawerRef;
+    const closeBtn = ref.current?.querySelector<HTMLButtonElement>(
+      'button[aria-label^="بستن"]',
+    );
+    closeBtn?.focus();
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      lastFocusBeforeDrawerRef.current?.focus?.();
+    };
+  }, [showMobilePalette, showMobileInspector]);
+
+  useEffect(() => {
+    if (!showMobilePalette && !showMobileInspector) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMobilePalette(false);
+        setShowMobileInspector(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showMobilePalette, showMobileInspector]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -674,11 +710,35 @@ export const StudioView: React.FC<StudioViewProps> = ({
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Right Sidebar (RTL start): Node Palette */}
         <aside
+          ref={paletteDrawerRef}
+          role={showMobilePalette ? 'dialog' : undefined}
+          aria-modal={showMobilePalette ? true : undefined}
+          aria-labelledby={showMobilePalette ? 'mobile-palette-title' : undefined}
+          onKeyDown={(e) => {
+            if (!showMobilePalette) return;
+            const container = paletteDrawerRef.current;
+            if (!container || e.key !== 'Tab') return;
+            const focusables = Array.from(
+              container.querySelectorAll<HTMLElement>(
+                'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+              ),
+            ).filter((el) => !el.hasAttribute('disabled'));
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }}
           className={`${
             showMobilePalette
-              ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto'
+              ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto overscroll-contain'
               : 'hidden'
-          } md:static md:flex md:w-[248px] md:max-h-none md:rounded-none md:overflow-y-auto md:min-h-0 bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch`}
+          } md:static md:flex md:w-[248px] md:max-h-none md:rounded-none md:overflow-y-auto md:min-h-0 bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch overscroll-contain`}
         >
           {showMobilePalette && (
             <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
@@ -690,7 +750,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               >
                 ✕
               </button>
-              <span className="text-sm font-semibold text-white">پالت گره‌ها</span>
+              <span id="mobile-palette-title" className="text-sm font-semibold text-white">پالت گره‌ها</span>
               <div className="w-11" aria-hidden="true" />
             </div>
           )}
@@ -833,11 +893,35 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Left Sidebar (RTL end): Node Inspector */}
         <div
+          ref={inspectorDrawerRef}
+          role={showMobileInspector ? 'dialog' : undefined}
+          aria-modal={showMobileInspector ? true : undefined}
+          aria-labelledby={showMobileInspector ? 'mobile-inspector-title' : undefined}
+          onKeyDown={(e) => {
+            if (!showMobileInspector) return;
+            const container = inspectorDrawerRef.current;
+            if (!container || e.key !== 'Tab') return;
+            const focusables = Array.from(
+              container.querySelectorAll<HTMLElement>(
+                'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+              ),
+            ).filter((el) => !el.hasAttribute('disabled'));
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }}
           className={`${
             showMobileInspector
-              ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto bg-[#0f1219]'
+              ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto bg-[#0f1219] overscroll-contain'
               : 'hidden'
-          } md:static md:block md:w-auto tf-touch`}
+          } md:static md:block md:w-auto tf-touch overscroll-contain`}
         >
           {showMobileInspector && (
             <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
@@ -849,7 +933,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               >
                 ✕
               </button>
-              <span className="text-sm font-semibold text-white">بازرس گره</span>
+              <span id="mobile-inspector-title" className="text-sm font-semibold text-white">بازرس گره</span>
               <div className="w-11" aria-hidden="true" />
             </div>
           )}
