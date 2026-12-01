@@ -780,7 +780,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 type="text"
                 value={String(node.config.value ?? '')}
                 onChange={(e) => updateConfig({ value: e.target.value })}
-                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
+                className="tf-input px-2.5 py-1.5"
               />
             </div>
           </div>

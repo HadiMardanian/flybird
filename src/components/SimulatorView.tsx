@@ -318,40 +318,31 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ pipeline }) => {
       {/* Left Column (RTL end): Step-by-Step Execution Trace & State Inspector */}
       <section className="flex-1 min-w-0 overflow-y-auto p-6 space-y-6">
         {/* Top Metrics Strip (unboxed tabular summary) */}
-        <div className="bg-[#12151d] border border-white/10 rounded-xl p-5 grid grid-cols-2 md:grid-cols-4 gap-6 shadow-2xl shadow-black/50"
+        <div className="bg-[#12151d] border border-white/10 rounded-xl p-5 grid grid-cols-2 md:grid-cols-4 gap-6 shadow-2xl shadow-black/50">
           <div>
             <div className="text-xs text-slate-400">زمان اجرای آخرین آپدیت</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1 font-mono tabular-nums" dir="ltr">
+            <div className="text-xl font-semibold text-white mt-1 font-mono tabular-nums" dir="ltr">
               {lastStats.durationMs} ms
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">سقف رایگان کلودفلر: ۱۰ms CPU</div>
           </div>
           <div>
             <div className="text-xs text-slate-400">زیردرخواست مصرف‌شده</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">زیردرخواست مصرف‌شده</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1 font-mono tabular-nums" dir="ltr">
+            <div className="text-xl font-semibold text-white mt-1 font-mono tabular-nums" dir="ltr">
               {lastStats.subrequests} / 50
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">شامل خواندن KV، D1 و تلگرام</div>
           </div>
           <div>
             <div className="text-xs text-slate-400">تعداد گام‌های طی‌شده</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">تعداد گام‌های طی‌شده</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1 font-mono tabular-nums" dir="ltr">
+            <div className="text-xl font-semibold text-white mt-1 font-mono tabular-nums" dir="ltr">
               {trace.length} / {pipeline.settings.max_steps_per_update}
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">محافظ توقف حلقه بی‌پایان</div>
           </div>
           <div>
             <div className="text-xs text-slate-400">کنترل نرخ سه‌سطحی</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">کنترل نرخ سه‌سطحی</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1 font-mono tabular-nums" dir="ltr">
+            <div className="text-xl font-semibold text-white mt-1 font-mono tabular-nums" dir="ltr">
               {session.rateStats.chatMessagesLastSec} · {session.rateStats.groupMessagesLastMin} ·{' '}
               {session.rateStats.globalMessagesLastSec}
             </div>
