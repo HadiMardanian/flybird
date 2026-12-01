@@ -87,11 +87,21 @@ export interface CloudflareConnectResult {
   secret: { name: string; repo: string };
 }
 
-/** Presence check for the repository secret; the token value itself is never returned. */
+/**
+ * Presence check for the repository secret; the token value itself is never returned.
+ * `lastDeploy` is the verdict of the newest deploy run, which is the only thing that
+ * can tell a working token from one that was revoked in Cloudflare.
+ */
 export interface CloudflareStatus {
   connected: boolean;
   accountId: string | null;
   secret: { name: string; repo: string };
+  lastDeploy: {
+    ok: boolean;
+    reason: string | null;
+    checkedAt: string | null;
+    runId: string | null;
+  } | null;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

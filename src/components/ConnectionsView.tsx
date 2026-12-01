@@ -48,13 +48,14 @@ const Card: React.FC<{ children: React.ReactNode; className?: string }> = ({ chi
   </div>
 );
 
-const Pill: React.FC<{ children: React.ReactNode; tone?: 'sky' | 'emerald' | 'slate' }> = ({
-  children,
-  tone = 'slate',
-}) => {
+const Pill: React.FC<{
+  children: React.ReactNode;
+  tone?: 'sky' | 'emerald' | 'rose' | 'slate';
+}> = ({ children, tone = 'slate' }) => {
   const tones = {
     sky: 'bg-sky-50 text-sky-800 ring-sky-200',
     emerald: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+    rose: 'bg-rose-50 text-rose-800 ring-rose-200',
     slate: 'bg-slate-50 text-slate-700 ring-slate-200',
   } as const;
   return (
@@ -145,6 +146,10 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
     };
   }, [repo?.fullName, cfStatusNonce]);
 
+  // The deploy workflow asks Cloudflare whether the stored token still works; a
+  // rejection means the secret is there but dead, so the card must not stay green.
+  const cfRejected = cfStatus?.lastDeploy?.ok === false;
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const list = needle
@@ -187,6 +192,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
         connected: true,
         accountId: data.accountId ?? data.accounts[0]?.id ?? null,
         secret: data.secret,
+        lastDeploy: null,
       });
       setCfEditing(false);
       setCfToken('');
@@ -467,14 +473,18 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900">کلودفلر</h2>
-                    <Pill tone={cfStatus?.connected ? 'emerald' : 'slate'}>
+                    <Pill tone={cfRejected ? 'rose' : cfStatus?.connected ? 'emerald' : 'slate'}>
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          cfStatus?.connected ? 'bg-emerald-500' : 'bg-slate-300'
+                          cfRejected
+                            ? 'bg-rose-500'
+                            : cfStatus?.connected
+                              ? 'bg-emerald-500'
+                              : 'bg-slate-300'
                         }`}
                         aria-hidden="true"
                       />
-                      {cfStatus?.connected ? 'متصل' : 'متصل نیست'}
+                      {cfRejected ? 'توکن رد شد' : cfStatus?.connected ? 'متصل' : 'متصل نیست'}
                     </Pill>
                   </div>
                   <p className="mt-1 text-[11px] leading-5 text-slate-500">
@@ -504,9 +514,61 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
               )}
 
               {cfStatus?.connected && !cfEditing ? (
-                <div className="mt-5 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80">
+                <div
+                  className={`mt-5 rounded-2xl p-4 ring-1 ${
+                    cfRejected
+                      ? 'bg-rose-50/60 ring-rose-200/80'
+                      : 'bg-slate-50/80 ring-slate-200/80'
+                  }`}
+                >
+                  {cfRejected && (
+                    <div
+                      role="alert"
+                      className="mb-3 rounded-xl border border-rose-200 bg-white px-3 py-2 text-[11px] leading-5 text-rose-900"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertCircle
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <span className="font-semibold">کلودفلر این توکن را رد کرد.</span>{' '}
+                          {cfStatus.lastDeploy?.reason === 'cloudflare_token_expired'
+                            ? 'توکن منقضی شده است.'
+                            : cfStatus.lastDeploy?.reason === 'cloudflare_token_disabled'
+                              ? 'توکن غیرفعال شده است.'
+                              : 'توکن باطل یا حذف شده است.'}{' '}
+                          آخرین استقرار این را گزارش کرد، پس Secret هست ولی کار نمی‌کند. یک توکن
+                          تازه بساز و همین‌جا ذخیره کن.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCfEditing(true);
+                          setCfError(null);
+                        }}
+                        className="mt-2 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-rose-700"
+                      >
+                        توکن تازه بده
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-start gap-2 text-[11px] font-semibold text-slate-900">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={1.5} aria-hidden="true" />
+                    {cfRejected ? (
+                      <AlertCircle
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <CheckCircle2
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    )}
                     <span>
                       توکن برای مخزن{' '}
                       <span className="font-mono text-[10px]" dir="ltr">

@@ -1,4 +1,5 @@
 import { pipelineSchema } from '../src/core/schema.ts';
+import { DEPLOY_REPORT_PATH } from './deployWorkflow.ts';
 import { sealToPublicKey } from './sealedbox.ts';
 import {
   ApiEnv,
@@ -602,6 +603,30 @@ export async function handleCloudflareToken(request: Request, env: ApiEnv) {
   }
 }
 
+interface LastDeployReport {
+  ok?: boolean;
+  reason?: string;
+  checkedAt?: string;
+  deployedAt?: string;
+  runId?: string;
+}
+
+/**
+ * Reads the report the deploy workflow commits. When the token check fails the
+ * workflow writes `ok: false` with a reason; that is the only durable evidence
+ * that a stored token stopped working, because Actions secrets are write-only.
+ */
+async function readDeployReport(token: string, repo: string): Promise<LastDeployReport | null> {
+  const file = await readRepoFile(token, repo, DEPLOY_REPORT_PATH).catch(() => null);
+  if (!file) return null;
+  try {
+    const parsed = JSON.parse(file.text) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as LastDeployReport) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * GET /api/cloudflare/status — whether the repository already holds the token.
  * Secret values can never be read back, but their presence can, which is what lets the
@@ -619,11 +644,25 @@ export async function handleCloudflareStatus(request: Request, env: ApiEnv) {
     const accountId = connected
       ? await getRepoVariable(session.token, repo, 'CLOUDFLARE_ACCOUNT_ID')
       : null;
+    // The last deploy run is the only word on whether the stored token still works:
+    // it asks Cloudflare directly and records a rejection in last-deploy.json.
+    const report = connected ? await readDeployReport(session.token, repo) : null;
+    const rejected = report?.ok === false;
+    const lastDeploy = report
+      ? {
+          ok: !rejected,
+          reason: rejected ? (report.reason ?? 'cloudflare_token_invalid') : null,
+          checkedAt: (rejected ? report.checkedAt : report.deployedAt) ?? null,
+          runId: report.runId ?? null,
+        }
+      : null;
+
     return json({
       ok: true,
       connected,
       accountId,
       secret: { name: 'CLOUDFLARE_API_TOKEN', repo },
+      lastDeploy,
     });
   } catch (error) {
     const message =

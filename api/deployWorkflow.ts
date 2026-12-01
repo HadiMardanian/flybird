@@ -89,6 +89,52 @@ jobs:
             exit 1
           fi
 
+      - name: Verify the Cloudflare token
+        # The token is a write-only secret, so nothing can prove it still works until
+        # Cloudflare is asked directly. A revoked token must stop the run here and
+        # leave the reason in last-deploy.json, which is what turns the studio card red.
+        env:
+          CF_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          BODY="$RUNNER_TEMP/cf-token-verify.json"
+          CODE="$(curl -sS -o "$BODY" -w '%{http_code}' -H "Authorization: Bearer \${CF_TOKEN}" https://api.cloudflare.com/client/v4/user/tokens/verify || true)"
+          HTTPCODE="\${CODE:-000}"
+          case "$HTTPCODE" in 000) HTTPCODE=0 ;; [0-9][0-9][0-9]) ;; *) HTTPCODE=0 ;; esac
+          echo "Cloudflare token check: HTTP $HTTPCODE"
+          if [ "$HTTPCODE" = "0" ]; then
+            echo "::warning::Cloudflare could not be reached to verify the token; continuing with the deploy."
+            exit 0
+          fi
+          if [ "$HTTPCODE" = "200" ] && grep -q '"status":"active"' "$BODY"; then
+            echo "Cloudflare token is active."
+            exit 0
+          fi
+          REASON="cloudflare_token_invalid"
+          if grep -q '"status":"expired"' "$BODY"; then REASON="cloudflare_token_expired"; fi
+          if grep -q '"status":"disabled"' "$BODY"; then REASON="cloudflare_token_disabled"; fi
+          echo "::error::Cloudflare rejected CLOUDFLARE_API_TOKEN (\${REASON}). Save a fresh token in TeleFlow connections."
+          # Record the verdict before failing: a failed run never reaches the report
+          # step below, and the studio reads this file to explain the red card.
+          mkdir -p teleflow/deploy
+          cat > teleflow/deploy/last-deploy.json <<JSON
+          {
+            "ok": false,
+            "reason": "\${REASON}",
+            "httpStatus": \${HTTPCODE},
+            "checkedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "runId": "\${GITHUB_RUN_ID}",
+            "scriptName": "\${SCRIPT_NAME}",
+            "buildHash": "\${BUILD_HASH}"
+          }
+          JSON
+          git config user.name "TeleFlow Studio"
+          git config user.email "teleflow@users.noreply.github.com"
+          git add teleflow/deploy/last-deploy.json
+          git commit -m "chore(teleflow): cloudflare token rejected [skip ci]" || true
+          git push || echo "::warning::Could not push the failure report; the run still fails."
+          exit 1
+
       - name: Generate webhook secret
         run: echo "WEBHOOK_SECRET=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
 
@@ -148,6 +194,7 @@ jobs:
           mkdir -p teleflow/deploy
           cat > teleflow/deploy/last-deploy.json <<JSON
           {
+            "ok": true,
             "scriptName": "\${SCRIPT_NAME}",
             "workerUrl": "\${WORKER_URL}",
             "buildHash": "\${BUILD_HASH}",
