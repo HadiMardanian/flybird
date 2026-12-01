@@ -171,6 +171,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const prevNodeCountRef = useRef<number>(pipeline.nodes.length);
 
   const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
+  const addedNodeIdRef = useRef<string | null>(null);
+  const refitPendingRef = useRef(false);
   const historyPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -221,17 +223,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return () => document.removeEventListener('keydown', onKey);
   }, [showMobilePalette, showMobileInspector]);
 
-  // Auto-fit the canvas viewport whenever a node is added (e.g. from the palette),
-  // so the new node stays visible without manual panning/zooming. Desktop unaffected.
+  // Refit after a node is added (focusing it on drawer layouts) or the pipeline is
+  // replaced by a template/snapshot (framing the flow's start).
   useEffect(() => {
-    if (pipeline.nodes.length > prevNodeCountRef.current && reactFlowInstanceRef.current) {
+    const shouldRefit = pipeline.nodes.length > prevNodeCountRef.current || refitPendingRef.current;
+    refitPendingRef.current = false;
+    if (shouldRefit && reactFlowInstanceRef.current) {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           try {
-            const newestId = pipeline.nodes[pipeline.nodes.length - 1]?.id;
-            reactFlowInstanceRef.current?.fitView?.(
-              usesDrawerPanels() && newestId ? { ...FIT_VIEW_OPTIONS, nodes: [{ id: newestId }] } : FIT_VIEW_OPTIONS
-            );
+            const addedId = addedNodeIdRef.current;
+            addedNodeIdRef.current = null;
+            let options: ReturnType<typeof buildInitialFitViewOptions> = FIT_VIEW_OPTIONS;
+            if (usesDrawerPanels()) {
+              options = addedId
+                ? { ...FIT_VIEW_OPTIONS, nodes: [{ id: addedId }] }
+                : buildInitialFitViewOptions(pipeline.nodes);
+            }
+            reactFlowInstanceRef.current?.fitView?.(options);
           } catch {
             // ignore
           }
@@ -239,7 +248,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       });
     }
     prevNodeCountRef.current = pipeline.nodes.length;
-  }, [pipeline.nodes.length]);
+  }, [pipeline.nodes]);
 
   // Keyboard-occlusion guard for bottom-sheet forms on touch devices: scroll the
   // focused input into view and track the visual viewport so sheets shrink above
@@ -499,6 +508,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       newId = `n_${seq}`;
     }
 
+    addedNodeIdRef.current = newId;
     const lastNode = pipeline.nodes[pipeline.nodes.length - 1];
     const basePos = lastNode?.ui ?? { x: 120, y: 120 };
     const newNode: PipelineNode = {
@@ -705,6 +715,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     key={tpl.id}
                     type="button"
                     onClick={() => {
+                      refitPendingRef.current = true;
                       onLoadTemplate(tpl.id);
                       setSelectedNodeId(tpl.pipeline.nodes[1]?.id ?? tpl.pipeline.nodes[0]?.id ?? null);
                       setShowTemplatesPopover(false);
@@ -767,6 +778,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             )
                           )
                             return;
+                          refitPendingRef.current = true;
                           onRestoreSnapshot(snap.version);
                           setShowHistoryPopover(false);
                         }}
