@@ -163,6 +163,34 @@
   background: transparent;
 }
 
+/* Touch-friendly targets on coarse pointers (phones/tablets) */
+@media (pointer: coarse) {
+  .react-flow__handle {
+    width: 18px;
+    height: 18px;
+  }
+  .react-flow__controls-button {
+    width: 44px;
+    height: 44px;
+  }
+  .react-flow__node {
+    touch-action: none;
+  }
+  .tf-input,
+  .tf-select {
+    min-height: 44px;
+  }
+}
+@media (max-width: 767px) {
+  .tf-touch button {
+    min-height: 44px;
+  }
+  .tf-touch .tf-input,
+  .tf-touch .tf-select {
+    min-height: 44px;
+  }
+}
+
 /* React Flow — dark canvas */
 .react-flow__node {
   direction: rtl;

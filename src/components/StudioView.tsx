@@ -676,23 +676,30 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <aside
           className={`${
             showMobilePalette
-              ? 'fixed inset-y-0 right-0 z-50 w-72 shadow-2xl'
+              ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto'
               : 'hidden'
-          } md:static md:flex md:w-[248px] bg-[#0f1219] border-l border-white/[0.07] flex-col overflow-y-auto shrink-0`}
+          } md:static md:flex md:w-[248px] md:max-h-none md:rounded-none bg-[#0f1219] border-l border-white/[0.07] flex-col shrink-0 tf-touch`}
         >
           {showMobilePalette && (
-            <div className="md:hidden flex items-center justify-between px-4 py-2 border-b border-white/[0.07]">
-              <span className="text-xs font-semibold text-white">پالت گره‌ها</span>
+            <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
               <button
                 type="button"
+                aria-label="بستن پالت"
                 onClick={() => setShowMobilePalette(false)}
-                className="text-xs text-slate-400 hover:text-slate-200"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]"
               >
-                بستن
+                ✕
               </button>
+              <span className="text-sm font-semibold text-white">پالت گره‌ها</span>
+              <div className="w-11" aria-hidden="true" />
             </div>
           )}
-          <div className="px-4 py-3 border-b border-white/[0.07]">
+          {showMobilePalette && (
+            <div className="md:hidden flex justify-center py-2" aria-hidden="true">
+              <span className="h-1.5 w-12 rounded-full bg-white/20" />
+            </div>
+          )}
+          <div className="hidden md:block px-4 py-3 border-b border-white/[0.07]">
             <h2 className="text-xs font-semibold text-white">پالت گره‌های پایپ‌لاین</h2>
             <p className="text-[11px] text-slate-500 mt-0.5">برای افزودن به بوم کلیک کنید</p>
           </div>
@@ -710,7 +717,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         key={item.type}
                         type="button"
                         onClick={() => handleAddNode(item.type)}
-                        className="w-full text-right p-2.5 rounded-lg border border-white/[0.08] hover:border-sky-400/50 hover:bg-sky-400/[0.06] transition-colors group"
+                        className="w-full text-right p-3 md:p-2.5 rounded-lg border border-white/[0.08] hover:border-sky-400/50 hover:bg-sky-400/[0.06] transition-colors group min-h-[44px]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-200 group-hover:text-sky-300">
@@ -828,20 +835,27 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <div
           className={`${
             showMobileInspector
-              ? 'fixed inset-y-0 left-0 z-50 w-[340px] shadow-2xl'
+              ? 'fixed inset-x-0 bottom-0 z-50 w-full max-h-[85vh] rounded-t-2xl shadow-2xl overflow-y-auto bg-[#0f1219]'
               : 'hidden'
-          } md:static md:block md:w-auto`}
+          } md:static md:block md:w-auto tf-touch`}
         >
           {showMobileInspector && (
-            <div className="md:hidden flex items-center justify-between px-4 py-2 border-b border-white/[0.07] bg-[#0f1219]">
-              <span className="text-xs font-semibold text-white">بازرس گره</span>
+            <div className="md:hidden sticky top-0 z-10 bg-[#0f1219] border-b border-white/[0.07] px-4 py-3 flex items-center justify-between">
               <button
                 type="button"
+                aria-label="بستن بازرس"
                 onClick={() => setShowMobileInspector(false)}
-                className="text-xs text-slate-400 hover:text-slate-200"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]"
               >
-                بستن
+                ✕
               </button>
+              <span className="text-sm font-semibold text-white">بازرس گره</span>
+              <div className="w-11" aria-hidden="true" />
+            </div>
+          )}
+          {showMobileInspector && (
+            <div className="md:hidden flex justify-center py-2" aria-hidden="true">
+              <span className="h-1.5 w-12 rounded-full bg-white/20" />
             </div>
           )}
           <NodeInspector
@@ -863,7 +877,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               setShowMobilePalette((v) => !v);
               setShowMobileInspector(false);
             }}
-            className="px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
           >
             پالت
           </button>
@@ -873,7 +887,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               setShowMobileInspector((v) => !v);
               setShowMobilePalette(false);
             }}
-            className="px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
           >
             بازرس
           </button>
