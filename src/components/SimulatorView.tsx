@@ -342,11 +342,18 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ pipeline }) => {
           </div>
           <div>
             <div className="text-xs text-slate-400">کنترل نرخ سه‌سطحی</div>
-            <div className="text-xl font-semibold text-white mt-1 font-mono tabular-nums" dir="ltr">
-              {session.rateStats.chatMessagesLastSec} · {session.rateStats.groupMessagesLastMin} ·{' '}
-              {session.rateStats.globalMessagesLastSec}
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              {[
+                { label: 'چت', value: session.rateStats.chatMessagesLastSec },
+                { label: 'گروه', value: session.rateStats.groupMessagesLastMin },
+                { label: 'کلی', value: session.rateStats.globalMessagesLastSec },
+              ].map((rate) => (
+                <div key={rate.label}>
+                  <div className="text-xl font-semibold text-white font-mono tabular-nums">{rate.value}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{rate.label}</div>
+                </div>
+              ))}
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">چت · گروه · کلی</div>
           </div>
         </div>
 

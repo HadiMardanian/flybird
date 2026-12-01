@@ -24,6 +24,9 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
+  Link2,
+  Shapes,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   KeyboardConfig,
@@ -64,7 +67,10 @@ const nodeTypes = {
   pipelineNode: FlowNodeCard,
 };
 
-const FIT_VIEW_OPTIONS = { padding: 0.22 };
+const FIT_VIEW_OPTIONS = { padding: '24px', maxZoom: 1 } as const;
+const READABLE_ZOOM = 0.6;
+const NODE_CARD_WIDTH = 244;
+const DESKTOP_SIDEBARS_WIDTH = 670;
 const PRO_OPTIONS = { hideAttribution: true };
 
 /**
@@ -76,6 +82,22 @@ const PRO_OPTIONS = { hideAttribution: true };
 const usesDrawerPanels = () =>
   window.matchMedia('(pointer: coarse)').matches ||
   !window.matchMedia('(min-width: 1024px)').matches;
+
+/**
+ * Initial viewport: fit only the nodes near the flow's start that fit at a readable
+ * zoom, instead of shrinking the whole graph until node text is illegible.
+ */
+function buildInitialFitViewOptions(nodes: PipelineNode[]) {
+  const positioned = nodes.filter((n) => n.ui);
+  if (positioned.length === 0) return FIT_VIEW_OPTIONS;
+  const canvasWidth = window.innerWidth - (usesDrawerPanels() ? 0 : DESKTOP_SIDEBARS_WIDTH);
+  const minX = Math.min(...positioned.map((n) => n.ui!.x));
+  const maxX = minX + canvasWidth / READABLE_ZOOM - NODE_CARD_WIDTH;
+  return {
+    ...FIT_VIEW_OPTIONS,
+    nodes: positioned.filter((n) => n.ui!.x <= maxX).map((n) => ({ id: n.id })),
+  };
+}
 
 const CATEGORY_ORDER: { key: NodeCategory; label: string }[] = [
   { key: 'trigger', label: 'شروع‌کننده‌ها' },
@@ -100,6 +122,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [showHistoryPopover, setShowHistoryPopover] = useState(false);
   const [showTemplatesPopover, setShowTemplatesPopover] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  // Computed once: React Flow only applies fitViewOptions on its initial fit.
+  const initialFitViewOptions = useMemo(() => buildInitialFitViewOptions(pipeline.nodes), []);
+
   const [showMiniMap, setShowMiniMap] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(MINIMAP_PREF_KEY);
@@ -379,7 +404,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 source: node.id,
                 target: btn.target,
                 type: 'smoothstep',
-                style: { stroke: '#64748b', strokeWidth: 1.25, strokeDasharray: '4 4' },
+                style: { stroke: '#64748b', strokeWidth: 1.25, strokeDasharray: '4 4', opacity: 0.55 },
                 markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 },
               });
             }
@@ -620,24 +645,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Contextual Workspace Toolbar */}
       <div className="h-auto min-h-12 bg-[#0f1219] border-b border-white/[0.07] px-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 py-2 sm:py-0">
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
-            <span className="font-semibold text-white truncate max-w-[200px]">
+            <span className="font-semibold text-white truncate min-w-[4.5rem] max-w-[200px]">
               {pipeline.meta.name}
             </span>
             <span aria-hidden="true" className="text-slate-300">
               /
             </span>
             <span className="tabular-nums whitespace-nowrap">{validation.metrics.nodeCount} گره</span>
-            <span aria-hidden="true" className="text-slate-300">
+            <span aria-hidden="true" className="hidden sm:inline text-slate-300">
               ·
             </span>
-            <span className="font-mono tabular-nums whitespace-nowrap" dir="ltr">
+            <span className="hidden sm:inline font-mono tabular-nums whitespace-nowrap" dir="ltr">
               {(validation.metrics.pipelineBytes / 1024).toFixed(1)} KB
             </span>
           </div>
 
-          <div className="h-4 w-px bg-white/10" aria-hidden="true" />
+          <div className="hidden sm:block h-4 w-px bg-white/10" aria-hidden="true" />
 
           {/* Template Picker */}
           <div ref={templatesPopoverRef} className="relative">
@@ -651,8 +676,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
             >
-              <Layers className="w-3.5 h-3.5 text-slate-400" />
-              <span>قالب‌های فارسی</span>
+              <Layers className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">قالب‌های فارسی</span>
             </button>
             {showTemplatesPopover && (
               <div
@@ -698,8 +723,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
             >
-              <History className="w-3.5 h-3.5 text-slate-400" />
-              <span className="tabular-nums">نسخه‌ها ({snapshots.length})</span>
+              <History className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              <span className="tabular-nums">
+                <span className="sr-only sm:not-sr-only">نسخه‌ها </span>({snapshots.length})
+              </span>
             </button>
             {showHistoryPopover && (
               <div
@@ -746,7 +773,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* Right Controls: MiniMap Toggle, Auto-layout, Save Snapshot, Validation Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span role="status" className="text-xs text-emerald-300 font-medium">{saveToast}</span>
           <button
             type="button"
@@ -760,7 +787,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             title="نمایش یا مخفی‌سازی نقشه کوچک بوم (کلید میانبر M)"
           >
             <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>نقشه کوچک</span>
+            <span className="sr-only sm:not-sr-only">نقشه کوچک</span>
           </button>
 
           <button
@@ -768,17 +795,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onClick={handleAutoArrange}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
           >
-            <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
-            <span>چیدمان خودکار</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">چیدمان خودکار</span>
           </button>
 
           <button
             type="button"
             onClick={triggerSaveSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-200 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-md transition-colors whitespace-nowrap"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>ذخیره نسخه</span>
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">ذخیره نسخه</span>
           </button>
 
           <button
@@ -967,7 +994,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 setSelectedNodeId(null);
               }}
               fitView
-              fitViewOptions={FIT_VIEW_OPTIONS}
+              fitViewOptions={initialFitViewOptions}
               minZoom={0.35}
               maxZoom={1.5}
               proOptions={PRO_OPTIONS}
@@ -977,9 +1004,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
               {showMiniMap && (
                 <MiniMap
                   position="bottom-right"
-                  nodeStrokeColor="#94a3b8"
-                  nodeColor="#f8fafc"
-                  maskColor="rgba(241, 245, 249, 0.75)"
+                  bgColor="#0f1219"
+                  nodeStrokeColor="rgba(56, 189, 248, 0.45)"
+                  nodeColor="#2a3040"
+                  maskColor="rgba(11, 13, 18, 0.7)"
                 />
               )}
             </ReactFlow>
@@ -1063,7 +1091,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   : 'text-slate-200 active:bg-white/[0.1]'
               }`}
             >
-              پالت
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Shapes className="w-4 h-4" aria-hidden="true" />
+                پالت
+              </span>
             </button>
             <button
               type="button"
@@ -1078,7 +1109,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   : 'text-slate-200 active:bg-white/[0.1]'
               }`}
             >
-              بازرس
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                بازرس
+              </span>
             </button>
             <button
               type="button"
@@ -1090,7 +1124,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   : 'text-slate-200 active:bg-white/[0.1]'
               }`}
             >
-              اتصال
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Link2 className="w-4 h-4" aria-hidden="true" />
+                وصل گره‌ها
+              </span>
             </button>
           </div>
         </div>
