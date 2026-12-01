@@ -107,6 +107,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   // Mobile drawers for the two side panels (palette + inspector).
   const [showMobilePalette, setShowMobilePalette] = useState(false);
   const [showMobileInspector, setShowMobileInspector] = useState(false);
+  // Tap-to-connect mode (touch-friendly edge creation).
+  const [connectMode, setConnectMode] = useState(false);
+  const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
 
   // Refs + focus management for the mobile bottom-sheet drawers (a11y).
   const paletteDrawerRef = useRef<HTMLElement | null>(null);
@@ -240,6 +243,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Reset connect source when leaving connect mode.
+  useEffect(() => {
+    if (!connectMode) setConnectSourceId(null);
+  }, [connectMode]);
+
   // Popovers close on Escape and on any click outside their trigger/panel.
   const popoverOpen = showTemplatesPopover || showHistoryPopover;
 
@@ -277,9 +285,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
         pipelineNode: node,
         issues: validation.issues.filter((iss) => iss.nodeId === node.id),
         isFallback: pipeline.settings.fallback_node === node.id,
+        isHighlighted: connectMode && node.id === connectSourceId,
       },
     }));
-  }, [pipeline.nodes, pipeline.settings.fallback_node, selectedNodeId, validation.issues]);
+  }, [pipeline.nodes, pipeline.settings.fallback_node, selectedNodeId, validation.issues, connectMode, connectSourceId]);
 
   // React Flow owns node positions while a node is being dragged, so the canvas keeps its
   // own copy of the nodes. Rebuilding that list from the pipeline on every frame dropped the
@@ -868,6 +877,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Center Canvas + Bottom Validation Drawer */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#0b0d12] relative">
+          {connectMode && (
+            <div className="shrink-0 px-3 py-2 bg-sky-500/10 border-b border-sky-400/20 text-xs text-sky-200 flex items-center justify-between gap-3" dir="rtl">
+              <span>
+                {connectSourceId
+                  ? 'گره مبدأ انتخاب شد؛ حالا روی گره مقصد بزنید تا اتصال ایجاد شود.'
+                  : 'حالت اتصال: ابتدا گره مبدأ را بزنید.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setConnectMode(false)}
+                className="px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.14] text-sky-100"
+              >
+                لغو
+              </button>
+            </div>
+          )}
           <div className="flex-1 min-h-0 relative overflow-hidden" dir="ltr">
             <ReactFlow
               onInit={(instance) => {
@@ -883,8 +908,26 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 )
               }
               onConnect={handleConnect}
-              onNodeClick={(_evt, n) => setSelectedNodeId(n.id)}
-              onPaneClick={() => setSelectedNodeId(null)}
+              onNodeClick={(_evt, n) => {
+                if (connectMode) {
+                  if (!connectSourceId) {
+                    setConnectSourceId(n.id);
+                    return;
+                  }
+                  if (connectSourceId === n.id) {
+                    setConnectSourceId(null);
+                    return;
+                  }
+                  handleConnect({ source: connectSourceId, target: n.id } as Connection);
+                  setConnectSourceId(null);
+                  return;
+                }
+                setSelectedNodeId(n.id);
+              }}
+              onPaneClick={() => {
+                if (connectMode) setConnectSourceId(null);
+                setSelectedNodeId(null);
+              }}
               fitView
               fitViewOptions={FIT_VIEW_OPTIONS}
               minZoom={0.35}
@@ -1046,6 +1089,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
             className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
           >
             بازرس
+          </button>
+          <button
+            type="button"
+            aria-pressed={connectMode}
+            onClick={() => setConnectMode((v) => !v)}
+            className={`min-h-[44px] px-4 py-2 text-sm font-medium rounded-full transition-colors ${
+              connectMode
+                ? 'text-sky-300 bg-sky-400/15'
+                : 'text-slate-200 hover:bg-white/[0.06]'
+            }`}
+          >
+            اتصال
           </button>
         </div>
 

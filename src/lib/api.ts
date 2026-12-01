@@ -81,6 +81,11 @@ export interface ActionsDeployState {
   error?: string;
 }
 
+export interface BotTokenStatus {
+  connected: boolean;
+  username: string | null;
+}
+
 export interface CloudflareConnectResult {
   accounts: { id: string; name: string }[];
   accountId?: string | null;

@@ -17,7 +17,7 @@ import {
 import { PipelineDocument } from '../core/schema';
 import { ValidationReport } from '../core/validator';
 import { computeSimpleHash, generateWorkerBundle } from '../core/workerGenerator';
-import { ActionsDeployState, ApiError, apiGet, apiPost, RepoSummary } from '../lib/api';
+import { ActionsDeployState, ApiError, BotTokenStatus, CloudflareStatus, apiGet, apiPost, RepoSummary } from '../lib/api';
 
 export interface DeploymentRecord {
   id: string;
@@ -107,6 +107,28 @@ export const DeployView: React.FC<DeployViewProps> = ({
   const [steps, setSteps] = useState<DeployStepResult[]>([]);
   const [showWizard, setShowWizard] = useState(true);
   const [checkingHealthId, setCheckingHealthId] = useState<string | null>(null);
+  const [cfStatus, setCfStatus] = useState<CloudflareStatus | null>(null);
+  const [botStatus, setBotStatus] = useState<BotTokenStatus | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
+
+  useEffect(() => {
+    setCfStatus(null);
+    setBotStatus(null);
+    if (!repo) return;
+    let alive = true;
+    setStatusBusy(true);
+    Promise.all([
+      apiGet<CloudflareStatus>(`/api/cloudflare/status?repo=${encodeURIComponent(repo.fullName)}`).catch(() => null),
+      apiGet<BotTokenStatus>(`/api/bot/status?repo=${encodeURIComponent(repo.fullName)}`).catch(() => null),
+    ]).then(([cf, bot]) => {
+      if (!alive) return;
+      setCfStatus(cf);
+      setBotStatus(bot);
+    }).finally(() => {
+      if (alive) setStatusBusy(false);
+    });
+    return () => { alive = false; };
+  }, [repo?.fullName]);
 
   const handleVerifyTokens = async () => {
     setErrorMsg(null);
@@ -468,10 +490,42 @@ export const DeployView: React.FC<DeployViewProps> = ({
                   </div>
                 )}
 
+                {actionsMode && (
+                  <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-300">Cloudflare secret</span>
+                      <span className={cfStatus?.connected ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
+                        {statusBusy ? '...' : cfStatus?.connected ? 'ذخیره شده' : 'ذخیره نشده'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-slate-300">توکن ربات</span>
+                      <span className={botStatus?.connected ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
+                        {statusBusy
+                          ? '...'
+                          : botStatus?.connected
+                            ? `ذخیره شده${botStatus.username ? ` (@${botStatus.username})` : ''}`
+                            : 'ذخیره نشده'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] leading-5 text-slate-500">
+                      توجه: توکن Cloudflare اینجا برای استقرار ربات روی حساب Cloudflare شماست و جدا از میزبانی
+                      TeleFlow در Freebuff Sites است.
+                    </p>
+                    {!cfStatus?.connected && !statusBusy && (
+                      <p className="text-amber-300">
+                        برای استقرار، ابتدا در تب «اتصال‌ها» توکن Cloudflare را ذخیره کن.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label htmlFor="dp-bot-token" className="block font-medium text-slate-300 mb-1.5">
                     {actionsMode
-                      ? 'توکن ربات تلگرام (فقط بار اول؛ در مخزن secret می‌شود)'
+                      ? botStatus?.connected
+                        ? 'توکن ربات تلگرام (ذخیره شده — برای تعویض وارد کن)'
+                        : 'توکن ربات تلگرام (یک بار وارد کن تا ذخیره شود)'
                       : 'توکن ربات تلگرام (از BotFather)'}
                   </label>
                   <input
@@ -616,7 +670,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
-                disabled={deploying || !validation.valid}
+                disabled={deploying || !validation.valid || (actionsMode && !cfStatus?.connected)}
                 onClick={handleDeploy}
                 className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 disabled:opacity-50 rounded-lg transition-colors"
               >

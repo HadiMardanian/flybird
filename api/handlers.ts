@@ -4,6 +4,7 @@ import { checkUrlSafety, validatePipeline } from '../src/core/validator.ts';
 import { generateWorkerBundle } from '../src/core/workerGenerator.ts';
 import {
   OAUTH_CALLBACK_PATH,
+  handleBotTokenStatus,
   handleCloudflareStatus,
   handleCloudflareToken,
   handleCreateRepo,
@@ -572,6 +573,7 @@ const routes: Record<string, Partial<Record<'GET' | 'POST', Handler>>> = {
   '/api/github/flow': { GET: handleReadFlow, POST: handleSaveFlow },
   '/api/cloudflare/token': { POST: handleCloudflareToken },
   '/api/cloudflare/status': { GET: handleCloudflareStatus },
+  '/api/bot/status': { GET: handleBotTokenStatus },
   '/api/validate': { POST: handleValidate },
   '/api/deploy/verify': { POST: handleVerify },
   '/api/deploy/execute': { POST: handleExecute },

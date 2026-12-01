@@ -673,6 +673,32 @@ export async function handleCloudflareStatus(request: Request, env: ApiEnv) {
   }
 }
 
+/**
+ * GET /api/bot/status — whether the repository already stores the Telegram bot token.
+ * The token value is never returned; only its presence and the stored username.
+ */
+export async function handleBotTokenStatus(request: Request, env: ApiEnv) {
+  const session = await requireSession(request, env);
+  if (!session) return unauthorized();
+
+  const repo = new URL(request.url).searchParams.get('repo') ?? '';
+  if (!REPO_PATH.test(repo)) return json({ ok: false, error: 'مخزن انتخاب‌شده معتبر نیست.' }, 400);
+
+  try {
+    const connected = await hasRepoSecret(session.token, repo, 'TELEGRAM_BOT_TOKEN');
+    const username = connected
+      ? await getRepoVariable(session.token, repo, 'TELEGRAM_BOT_USERNAME')
+      : null;
+    return json({ ok: true, connected, username });
+  } catch (error) {
+    const message =
+      error instanceof GithubError
+        ? error.message
+        : 'بررسی وضعیت توکن ربات ناموفق بود.';
+    return json({ ok: false, code: 'github_error', error: message }, 502);
+  }
+}
+
 export const encodeContent = (value: string): string =>
   bytesToBase64(new TextEncoder().encode(value));
 
