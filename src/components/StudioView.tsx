@@ -114,6 +114,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
       return true;
     }
   });
+  // Coarse pointers zoom the canvas with a pinch (and double-tap), so the React Flow
+  // zoom buttons are redundant there and only take room away from the nodes.
+  const [coarsePointer, setCoarsePointer] = useState<boolean>(() => {
+    try {
+      return window.matchMedia('(pointer: coarse)').matches;
+    } catch {
+      return false;
+    }
+  });
   // Mobile drawers for the two side panels (palette + inspector).
   const [showMobilePalette, setShowMobilePalette] = useState(false);
   const [showMobileInspector, setShowMobileInspector] = useState(false);
@@ -138,6 +147,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
       // ignore storage errors
     }
   }, [showMiniMap]);
+
+  // Track the pointer type so plugging in a mouse/trackpad on a tablet restores the
+  // zoom controls without a reload.
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)');
+    const onChange = () => setCoarsePointer(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Mobile drawer a11y: body scroll lock + focus restore + Escape to close.
   useEffect(() => {
@@ -955,7 +973,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               proOptions={PRO_OPTIONS}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#262c3a" />
-              <Controls position="bottom-left" />
+              {!coarsePointer && <Controls position="bottom-left" />}
               {showMiniMap && (
                 <MiniMap
                   position="bottom-right"
@@ -1024,6 +1042,57 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </div>
           )}
+
+          {/* Consolidated bottom action bar (phones/tablets). It sits in the column flow
+              rather than floating over it, so the canvas and the validation drawer end
+              above it and its last rows stay reachable. */}
+          <div
+            className="lg:hidden shrink-0 flex items-stretch gap-1.5 bg-[#0f1219] border-t border-white/[0.07] px-2 pt-1.5"
+            style={{ paddingBottom: 'calc(0.375rem + env(safe-area-inset-bottom, 0px))' }}
+          >
+            <button
+              type="button"
+              aria-pressed={showMobilePalette}
+              onClick={() => {
+                setShowMobilePalette((v) => !v);
+                setShowMobileInspector(false);
+              }}
+              className={`flex-1 min-h-[44px] px-3 rounded-lg text-sm font-medium transition-colors ${
+                showMobilePalette
+                  ? 'text-sky-300 bg-sky-400/15'
+                  : 'text-slate-200 active:bg-white/[0.1]'
+              }`}
+            >
+              پالت
+            </button>
+            <button
+              type="button"
+              aria-pressed={showMobileInspector}
+              onClick={() => {
+                setShowMobileInspector((v) => !v);
+                setShowMobilePalette(false);
+              }}
+              className={`flex-1 min-h-[44px] px-3 rounded-lg text-sm font-medium transition-colors ${
+                showMobileInspector
+                  ? 'text-sky-300 bg-sky-400/15'
+                  : 'text-slate-200 active:bg-white/[0.1]'
+              }`}
+            >
+              بازرس
+            </button>
+            <button
+              type="button"
+              aria-pressed={connectMode}
+              onClick={() => setConnectMode((v) => !v)}
+              className={`flex-1 min-h-[44px] px-3 rounded-lg text-sm font-medium transition-colors ${
+                connectMode
+                  ? 'text-sky-300 bg-sky-400/15'
+                  : 'text-slate-200 active:bg-white/[0.1]'
+              }`}
+            >
+              اتصال
+            </button>
+          </div>
         </div>
 
         {/* Left Sidebar (RTL end): Node Inspector */}
@@ -1086,42 +1155,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onDeleteNode={handleDeleteNode}
             onUpdatePipelineMeta={(updater) => onChangePipeline(updater(pipeline))}
           />
-        </div>
-
-        {/* Mobile-only floating toggles for the two side panels */}
-        <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-[#12151d]/95 backdrop-blur border border-white/10 rounded-full px-2 py-1.5 shadow-xl">
-          <button
-            type="button"
-            onClick={() => {
-              setShowMobilePalette((v) => !v);
-              setShowMobileInspector(false);
-            }}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
-          >
-            پالت
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowMobileInspector((v) => !v);
-              setShowMobilePalette(false);
-            }}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] rounded-full"
-          >
-            بازرس
-          </button>
-          <button
-            type="button"
-            aria-pressed={connectMode}
-            onClick={() => setConnectMode((v) => !v)}
-            className={`min-h-[44px] px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-              connectMode
-                ? 'text-sky-300 bg-sky-400/15'
-                : 'text-slate-200 hover:bg-white/[0.06]'
-            }`}
-          >
-            اتصال
-          </button>
         </div>
 
         {/* Backdrop for mobile drawers */}
