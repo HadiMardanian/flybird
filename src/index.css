@@ -17,17 +17,55 @@
 
 @layer base {
   html {
+    height: 100%;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
+    height: 100%;
+    min-height: 100dvh;
     background-color: #0b0d12;
     color: #e2e8f0;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * iOS viewport handling (pairs with viewport-fit=cover in index.html).
+ *
+ * `100vh` on iOS measures the layout viewport, which still includes the area the
+ * browser's URL bar collapses into and the space the home indicator occupies. The
+ * app shell is `h-screen` + `overflow-hidden`, so that overshoot pushed the floating
+ * tool pill and the bottom sheets partly under the system UI and clipped their last row.
+ * `100dvh` tracks the *visible* viewport, and the safe-area insets keep the fixed
+ * bottom chrome above the home indicator / gesture bar.
+ */
+@supports (height: 100dvh) {
+  .h-screen {
+    height: 100dvh;
+  }
+
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Floating palette/inspector toggles: lift above the home indicator. */
+  .fixed.bottom-4 {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Bottom sheets (palette + inspector): fill the visible viewport and keep
+     their last rows reachable above the home indicator. */
+  .fixed.bottom-0 {
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
@@ -179,6 +217,9 @@
   .tf-input,
   .tf-select {
     min-height: 44px;
+    /* iOS Safari auto-zooms ~2x on focus when font-size < 16px; clamp keeps the
+       inputs legible (>= 16px) while still scaling on larger coarse-pointer screens. */
+    font-size: clamp(1rem, 3vw + 1rem, 1.1rem);
   }
 }
 @media (max-width: 767px) {
