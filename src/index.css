@@ -4,6 +4,15 @@
 @theme {
   --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Dark studio palette */
+  --color-ink-950: #07080c;
+  --color-ink-900: #0b0d12;
+  --color-ink-850: #0f1219;
+  --color-ink-800: #12151d;
+  --color-ink-750: #171b25;
+  --color-ink-700: #1d222e;
+  --color-ink-600: #2a3040;
 }
 
 @layer base {
@@ -12,12 +21,149 @@
     scroll-behavior: smooth;
   }
 
+  body {
+    background-color: #0b0d12;
+    color: #e2e8f0;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* React Flow RTL & refined canvas overrides */
+@layer components {
+  /* Surfaces */
+  .tf-surface {
+    background-color: #12151d;
+    border-color: rgba(255, 255, 255, 0.07);
+  }
+
+  .tf-panel {
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+  }
+
+  .tf-card {
+    background-color: #12151d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Form controls */
+  .tf-input,
+  .tf-select {
+    width: 100%;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    color: #e2e8f0;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .tf-input::placeholder {
+    color: #64748b;
+  }
+
+  .tf-input:focus,
+  .tf-select:focus {
+    outline: none;
+    border-color: rgba(56, 189, 248, 0.55);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .tf-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: left 10px center;
+    padding-left: 28px;
+  }
+
+  .tf-select option {
+    background-color: #12151d;
+    color: #e2e8f0;
+  }
+
+  /* Buttons */
+  .tf-btn-primary {
+    background-color: #0ea5e9;
+    color: #06131c;
+    font-weight: 600;
+    border-radius: 10px;
+    transition: background-color 200ms ease, transform 150ms ease;
+  }
+
+  .tf-btn-primary:hover {
+    background-color: #38bdf8;
+  }
+
+  .tf-btn-ghost {
+    color: #cbd5e1;
+    border-radius: 10px;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .tf-btn-ghost:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #f1f5f9;
+  }
+
+  .tf-btn-outline {
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.03);
+    border-radius: 10px;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .tf-btn-outline:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .tf-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #94a3b8;
+  }
+
+  .tf-hairline {
+    border-color: rgba(255, 255, 255, 0.07);
+  }
+
+  .tf-focus:focus-visible {
+    outline: 2px solid rgba(56, 189, 248, 0.6);
+    outline-offset: 2px;
+  }
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3040 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #2a3040;
+  border-radius: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* React Flow — dark canvas */
 .react-flow__node {
   direction: rtl;
   font-family: var(--font-sans);
@@ -28,39 +174,48 @@
 }
 
 .react-flow__controls {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   overflow: hidden;
 }
 
 .react-flow__controls-button {
-  background: #ffffff;
-  border-bottom: 1px solid #f1f5f9;
-  color: #334155;
+  background: #12151d;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
 }
 
 .react-flow__controls-button:hover {
-  background: #f8fafc;
+  background: #1d222e;
+  color: #e2e8f0;
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
 }
 
 .react-flow__minimap {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   overflow: hidden;
-  background: #ffffff;
+  background: #0f1219;
 }
 
 .react-flow__handle {
   width: 10px;
   height: 10px;
-  border: 2px solid #ffffff;
-  background: #0284c7;
+  border: 2px solid #0b0d12;
+  background: #38bdf8;
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .react-flow__handle:hover {
   transform: scale(1.25);
+}
+
+.react-flow__edge-path {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
 }
 
 @keyframes tf-rise {

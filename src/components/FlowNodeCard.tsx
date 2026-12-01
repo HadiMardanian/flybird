@@ -92,16 +92,16 @@ export const FlowNodeCard: React.FC<NodeProps<FlowNodeType>> = React.memo(({ dat
 
   const borderClass =
     errorCount > 0
-      ? 'border-red-500 ring-1 ring-red-200'
+      ? 'border-red-500/60 ring-1 ring-red-500/20'
       : selected || isHighlighted
-        ? 'border-sky-600 ring-2 ring-sky-100'
-        : 'border-slate-200 hover:border-slate-300';
+        ? 'border-sky-400/70 ring-2 ring-sky-400/20'
+        : 'border-white/[0.09] hover:border-white/[0.2]';
 
   const isTrigger = pipelineNode.type.startsWith('trigger.');
 
   return (
     <div
-      className={`w-[244px] bg-white rounded-xl border ${borderClass} transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.05)]`}
+      className={`w-[244px] bg-[#12151d] rounded-xl border ${borderClass} transition-all duration-200 shadow-[0_2px_8px_rgba(0,0,0,0.35)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.45)]`}
     >
       {!isTrigger && (
         <Handle
@@ -113,58 +113,61 @@ export const FlowNodeCard: React.FC<NodeProps<FlowNodeType>> = React.memo(({ dat
       )}
 
       <div className="p-3.5 space-y-2">
-        {/* Quiet unboxed metadata row */}
-        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+        {/* Metadata row */}
+        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Icon className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />
+            <Icon className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
             <span className="truncate font-medium">{catalog.titleFa}</span>
             {isFallback && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-700 font-medium">جایگزین</span>
+                <span className="text-amber-300 font-medium">جایگزین</span>
               </>
             )}
           </div>
-          <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums" dir="ltr">
+          <span className="font-mono text-[10px] text-slate-500 shrink-0 tabular-nums" dir="ltr">
             {pipelineNode.id}
           </span>
         </div>
 
         {/* Node Title */}
-        <div className="text-sm font-semibold text-slate-900 leading-snug truncate">
+        <div className="text-sm font-semibold text-slate-50 leading-snug truncate">
           {pipelineNode.label || catalog.defaultLabel}
         </div>
 
-        {/* Functional Config Excerpt */}
+        {/* Config excerpt */}
         <p
-          className="text-xs text-slate-600 leading-relaxed line-clamp-2"
+          className="text-xs text-slate-400 leading-relaxed line-clamp-2"
           dir={pipelineNode.type === 'http.request' ? 'ltr' : 'rtl'}
         >
           {renderSummary(pipelineNode)}
         </p>
 
-        {/* Inline Buttons Preview (unboxed compact grid) */}
+        {/* Inline buttons preview */}
         {inlineButtons.length > 0 && (
-          <div className="pt-1.5 border-t border-slate-100 flex flex-wrap gap-1.5 text-[11px] text-sky-700">
+          <div className="pt-1.5 border-t border-white/[0.06] flex flex-wrap gap-1.5 text-[11px] text-sky-300">
             {inlineButtons.map((btnText, idx) => (
-              <span key={idx} className="truncate max-w-[100px] bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5">
+              <span
+                key={idx}
+                className="truncate max-w-[100px] bg-white/[0.05] border border-white/[0.1] rounded px-1.5 py-0.5"
+              >
                 {btnText}
               </span>
             ))}
           </div>
         )}
 
-        {/* Inline Validation Footer */}
+        {/* Validation footer */}
         {(errorCount > 0 || warnCount > 0) && (
-          <div className="pt-1.5 border-t border-slate-100 flex items-center gap-3 text-[11px] font-medium">
+          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-3 text-[11px] font-medium">
             {errorCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-red-600">
+              <span className="inline-flex items-center gap-1 text-red-400">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="tabular-nums">{errorCount} خطا</span>
               </span>
             )}
             {warnCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-amber-700">
+              <span className="inline-flex items-center gap-1 text-amber-300">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="tabular-nums">{warnCount} هشدار</span>
               </span>

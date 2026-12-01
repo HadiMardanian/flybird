@@ -27,18 +27,21 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
 
 export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDeploy, repoName }) => {
   return (
-    <header className="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Single text element wordmark */}
+    <header className="h-14 bg-[#0B0D12]/95 backdrop-blur border-b border-white/[0.07] px-6 flex items-center justify-between gap-8 shrink-0">
+      {/* Zone 1: Wordmark */}
       <button
         type="button"
         onClick={() => onSelectTab('studio')}
-        className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded"
+        className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
       >
-        تلگرافلو
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 ring-1 ring-sky-400/30">
+          <span className="block h-1.5 w-1.5 rounded-full bg-sky-400" aria-hidden="true" />
+        </span>
+        <span className="text-base font-bold tracking-tight text-white">تلگرافلو</span>
       </button>
 
-      {/* Zone 2: clean single-line text navigation links */}
-      <nav aria-label="ناوبری اصلی" className="flex items-center gap-6 overflow-x-auto">
+      {/* Zone 2: Navigation */}
+      <nav aria-label="ناوبری اصلی" className="flex items-center gap-1 overflow-x-auto">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -47,29 +50,29 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative h-14 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:text-sky-700 ${
-                isActive ? 'text-slate-950' : 'text-slate-500 hover:text-slate-900'
+              className={`relative h-14 px-3.5 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:text-sky-300 ${
+                isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
               }`}
             >
               {item.label}
               {isActive && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-600" aria-hidden="true" />
+                <span className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-full bg-sky-400" aria-hidden="true" />
               )}
             </button>
           );
         })}
       </nav>
 
-      {/* Zone 3: repository state + 1 primary action */}
+      {/* Zone 3: Repo state + primary action */}
       <div className="flex items-center gap-3 shrink-0">
         <button
           type="button"
           onClick={() => onSelectTab('connections')}
           title={repoName ? `مخزن متصل: ${repoName}` : 'هنوز مخزنی متصل نشده است'}
-          className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
+          className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
             repoName
-              ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100'
-              : 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100'
+              ? 'bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/25 hover:bg-emerald-500/20'
+              : 'bg-white/[0.04] text-slate-400 ring-1 ring-white/10 hover:bg-white/[0.08]'
           }`}
         >
           <GitBranch className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" />
@@ -81,7 +84,7 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
         <button
           type="button"
           onClick={onOpenDeploy}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-sky-700 hover:bg-sky-800 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0D12] active:scale-[0.98]"
         >
           <Rocket className="w-3.5 h-3.5" aria-hidden="true" />
           <span>استقرار روی کلودفلر</span>
