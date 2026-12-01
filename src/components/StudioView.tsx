@@ -88,16 +88,19 @@ const usesDrawerPanels = () =>
  * zoom, instead of shrinking the whole graph until node text is illegible.
  */
 function buildInitialFitViewOptions(nodes: PipelineNode[]) {
-  const positioned = nodes.filter((n) => n.ui);
-  if (positioned.length === 0) return FIT_VIEW_OPTIONS;
+  if (nodes.length === 0) return FIT_VIEW_OPTIONS;
+  const positions = nodes.map((node, index) => ({ id: node.id, x: nodePosition(node, index).x }));
   const canvasWidth = window.innerWidth - (usesDrawerPanels() ? 0 : DESKTOP_SIDEBARS_WIDTH);
-  const minX = Math.min(...positioned.map((n) => n.ui!.x));
+  const minX = Math.min(...positions.map((n) => n.x));
   const maxX = minX + canvasWidth / READABLE_ZOOM - NODE_CARD_WIDTH;
   return {
     ...FIT_VIEW_OPTIONS,
-    nodes: positioned.filter((n) => n.ui!.x <= maxX).map((n) => ({ id: n.id })),
+    nodes: positions.filter((n) => n.x <= maxX).map((n) => ({ id: n.id })),
   };
 }
+
+const nodePosition = (node: PipelineNode, index: number) =>
+  node.ui ?? { x: 60 + (index % 4) * 300, y: 80 + Math.floor(index / 4) * 180 };
 
 const CATEGORY_ORDER: { key: NodeCategory; label: string }[] = [
   { key: 'trigger', label: 'شروع‌کننده‌ها' },
@@ -332,7 +335,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return pipeline.nodes.map((node, index) => ({
       id: node.id,
       type: 'pipelineNode',
-      position: node.ui ?? { x: 60 + (index % 4) * 300, y: 80 + Math.floor(index / 4) * 180 },
+      position: nodePosition(node, index),
       selected: node.id === selectedNodeId,
       data: {
         pipelineNode: node,
