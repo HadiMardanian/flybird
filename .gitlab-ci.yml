@@ -1,0 +1,50 @@
+# Publishes the TeleFlow studio (Vite + React SPA) on GitLab Pages.
+#
+# Pages only serves static files. The studio's API (GitHub sign-in, repository
+# access, Cloudflare secret storage, deploy dispatch) lives in the Cloudflare
+# Worker at worker/index.ts and is not part of this build: on Pages the canvas
+# and editor work, but anything calling /api/* fails until the UI is pointed at
+# that Worker.
+#
+# The build uses a relative base ("--base ./") because Pages serves the site from
+# https://<namespace>.gitlab.io/<project>/ instead of the domain root.
+#
+# The repository has no package-lock.json; bun.lock is the lockfile of record.
+
+image: oven/bun:1
+
+stages:
+  - test
+  - deploy
+
+variables:
+  BUN_INSTALL_CACHE_DIR: '$CI_PROJECT_DIR/.cache/bun'
+
+cache:
+  key:
+    files:
+      - bun.lock
+  paths:
+    - .cache/bun
+
+typecheck:
+  stage: test
+  script:
+    - bun install --frozen-lockfile
+    - bunx tsc --noEmit
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+pages:
+  stage: deploy
+  script:
+    - bun install --frozen-lockfile
+    - bunx vite build --base ./
+    - mkdir -p public
+    - cp -r dist/. public/
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
