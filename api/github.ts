@@ -30,6 +30,8 @@ import {
 const GITHUB_API = 'https://api.github.com';
 const OAUTH_STATE_COOKIE = 'tf_oauth_state';
 const FLOW_PATH = 'teleflow/pipeline.json';
+/** Must stay identical to the callback URL registered on the GitHub OAuth app. */
+export const OAUTH_CALLBACK_PATH = '/github_callback';
 export const REPO_PATH = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 export class GithubError extends Error {
@@ -271,7 +273,10 @@ export async function handleOAuthStart(request: Request, env: ApiEnv) {
   const state = randomId(16);
   const authorizeUrl = new URL('https://github.com/login/oauth/authorize');
   authorizeUrl.searchParams.set('client_id', clientId);
-  authorizeUrl.searchParams.set('redirect_uri', `${callbacksBase(request, env)}/api/auth/github/callback`);
+  authorizeUrl.searchParams.set(
+    'redirect_uri',
+    `${callbacksBase(request, env)}${OAUTH_CALLBACK_PATH}`
+  );
   // `workflow` is required to commit .github/workflows/teleflow-deploy.yml.
   authorizeUrl.searchParams.set('scope', 'repo workflow');
   authorizeUrl.searchParams.set('state', state);
@@ -281,7 +286,7 @@ export async function handleOAuthStart(request: Request, env: ApiEnv) {
   });
 }
 
-/** GET /api/auth/github/callback */
+/** GET /github_callback — the URL registered on the GitHub OAuth app */
 export async function handleOAuthCallback(request: Request, env: ApiEnv) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
@@ -307,7 +312,7 @@ export async function handleOAuthCallback(request: Request, env: ApiEnv) {
         client_id: clientId,
         client_secret: clientSecret,
         code,
-        redirect_uri: `${appUrl}/api/auth/github/callback`,
+        redirect_uri: `${appUrl}${OAUTH_CALLBACK_PATH}`,
       }),
     });
     const tokenData = (await tokenResponse.json().catch(() => ({}))) as {

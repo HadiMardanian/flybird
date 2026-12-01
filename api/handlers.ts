@@ -3,6 +3,7 @@ import { pipelineSchema } from '../src/core/schema.ts';
 import { checkUrlSafety, validatePipeline } from '../src/core/validator.ts';
 import { generateWorkerBundle } from '../src/core/workerGenerator.ts';
 import {
+  OAUTH_CALLBACK_PATH,
   handleCloudflareToken,
   handleCreateRepo,
   handleListRepos,
@@ -563,6 +564,7 @@ const routes: Record<string, Partial<Record<'GET' | 'POST', Handler>>> = {
   '/api/session': { GET: handleSession },
   '/api/auth/github/start': { GET: handleOAuthStart },
   '/api/auth/github/callback': { GET: handleOAuthCallback },
+  [OAUTH_CALLBACK_PATH]: { GET: handleOAuthCallback },
   '/api/auth/token': { POST: handleTokenLogin },
   '/api/auth/logout': { POST: handleLogout },
   '/api/github/repos': { GET: handleListRepos, POST: handleCreateRepo },

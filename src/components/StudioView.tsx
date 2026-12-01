@@ -5,6 +5,7 @@ import {
   Controls,
   MiniMap,
   MarkerType,
+  useNodesState,
   type Edge,
   type Connection,
   type OnNodesChange,
@@ -158,7 +159,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     };
   }, [popoverOpen]);
 
-  const flowNodes: FlowNodeType[] = useMemo(() => {
+  const derivedNodes: FlowNodeType[] = useMemo(() => {
     return pipeline.nodes.map((node, index) => ({
       id: node.id,
       type: 'pipelineNode',
@@ -171,6 +172,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
       },
     }));
   }, [pipeline.nodes, pipeline.settings.fallback_node, selectedNodeId, validation.issues]);
+
+  // React Flow owns node positions while a node is being dragged, so the canvas keeps its
+  // own copy of the nodes. Rebuilding that list from the pipeline on every frame dropped the
+  // measured sizes and made the whole graph disappear and re-measure in a loop.
+  const [flowNodes, setFlowNodes, canvasOnNodesChange] = useNodesState<FlowNodeType>(derivedNodes);
+
+  useEffect(() => {
+    setFlowNodes((prev) => {
+      const prevById = new Map(prev.map((n) => [n.id, n]));
+      return derivedNodes.map((next) => {
+        const old = prevById.get(next.id);
+        return old?.measured ? { ...next, measured: old.measured } : next;
+      });
+    });
+  }, [derivedNodes]);
 
   const flowEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
@@ -229,27 +245,36 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return edges;
   }, [pipeline.nodes]);
 
-  const handleNodesChange: OnNodesChange<FlowNodeType> = useCallback(
-    (changes) => {
-      const posUpdates = new Map<string, { x: number; y: number }>();
-      for (const ch of changes) {
-        if (ch.type === 'position' && ch.position) {
-          posUpdates.set(ch.id, {
-            x: Math.round(ch.position.x),
-            y: Math.round(ch.position.y),
-          });
-        }
-      }
-      if (posUpdates.size === 0) return;
-
-      onChangePipeline({
-        ...pipeline,
-        nodes: pipeline.nodes.map((n) =>
-          posUpdates.has(n.id) ? { ...n, ui: posUpdates.get(n.id)! } : n
-        ),
+  const commitPositions = useCallback(
+    (updates: Map<string, { x: number; y: number }>) => {
+      let changed = false;
+      const nodes = pipeline.nodes.map((n) => {
+        const next = updates.get(n.id);
+        if (!next || (n.ui && n.ui.x === next.x && n.ui.y === next.y)) return n;
+        changed = true;
+        return { ...n, ui: next };
       });
+      if (!changed) return;
+      onChangePipeline({ ...pipeline, nodes });
     },
     [onChangePipeline, pipeline]
+  );
+
+  const handleNodesChange: OnNodesChange<FlowNodeType> = useCallback(
+    (changes) => {
+      canvasOnNodesChange(changes);
+
+      // Positions go back into the pipeline once a move settles, not on every drag frame:
+      // each frame used to re-render the whole editor (validation, autosave, inspector).
+      const settled = new Map<string, { x: number; y: number }>();
+      for (const ch of changes) {
+        if (ch.type === 'position' && ch.position && ch.dragging !== true) {
+          settled.set(ch.id, { x: Math.round(ch.position.x), y: Math.round(ch.position.y) });
+        }
+      }
+      if (settled.size > 0) commitPositions(settled);
+    },
+    [canvasOnNodesChange, commitPositions]
   );
 
   const handleConnect = useCallback(
@@ -691,6 +716,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
               edges={flowEdges}
               nodeTypes={nodeTypes}
               onNodesChange={handleNodesChange}
+              onNodeDragStop={(_evt, n) =>
+                commitPositions(
+                  new Map([[n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }]])
+                )
+              }
               onConnect={handleConnect}
               onNodeClick={(_evt, n) => setSelectedNodeId(n.id)}
               onPaneClick={() => setSelectedNodeId(null)}
