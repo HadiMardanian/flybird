@@ -12,7 +12,6 @@ import {
   Rocket,
   RotateCcw,
   ShieldCheck,
-  Globe,
 } from 'lucide-react';
 import { PipelineDocument } from '../core/schema';
 import { ValidationReport } from '../core/validator';
@@ -76,6 +75,12 @@ function downloadTextFile(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
+type DeployMethod = 'dry_run' | 'actions' | 'manual';
+
+const SavedBadge = () => (
+  <span className="ms-2 rounded bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300">ذخیره‌شده</span>
+);
+
 export const DeployView: React.FC<DeployViewProps> = ({
   pipeline,
   validation,
@@ -105,7 +110,6 @@ export const DeployView: React.FC<DeployViewProps> = ({
   const [deploying, setDeploying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [steps, setSteps] = useState<DeployStepResult[]>([]);
-  const [showWizard, setShowWizard] = useState(true);
   const [checkingHealthId, setCheckingHealthId] = useState<string | null>(null);
   const [cfStatus, setCfStatus] = useState<CloudflareStatus | null>(null);
   const [botStatus, setBotStatus] = useState<BotTokenStatus | null>(null);
@@ -399,51 +403,80 @@ export const DeployView: React.FC<DeployViewProps> = ({
     downloadTextFile('pipeline.json', bundle.pipelineJson);
   };
 
+  const method: DeployMethod = mode === 'dry_run' ? 'dry_run' : actionsMode ? 'actions' : 'manual';
+  const methods: { id: DeployMethod; label: string; hint: string }[] = [
+    { id: 'dry_run', label: 'اجرای آزمایشی', hint: 'بدون حساب و توکن' },
+    ...(repo ? [{ id: 'actions' as const, label: 'با Actions مخزن', hint: 'توکن‌ها در secretهای مخزن' }] : []),
+    { id: 'manual', label: 'دستی با توکن', hint: 'توکن‌ها فقط در نشست این مرورگر' },
+  ];
+  const selectMethod = (next: DeployMethod) => {
+    setErrorMsg(null);
+    if (next === 'dry_run') {
+      setMode('dry_run');
+      return;
+    }
+    setMode('live');
+    setSource(next);
+  };
+  const botSaved = actionsMode ? botAvailable : remembered.bot;
+  const showTokenGuide = method === 'manual' || (actionsMode && !cfAvailable && !statusBusy);
+
+  const renderStatus = (dep: DeploymentRecord) =>
+    dep.status === 'healthy' ? (
+      <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
+        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+        سالم
+      </span>
+    ) : dep.status === 'drifted' ? (
+      <span className="inline-flex items-center gap-1 text-red-300 font-medium">
+        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+        ناهمگام با نسخه فعلی
+      </span>
+    ) : (
+      <span className="text-amber-300 font-medium">تأییدنشده</span>
+    );
+
+  const renderActions = (dep: DeploymentRecord) => (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        disabled={checkingHealthId === dep.id}
+        onClick={() => handleCheckHealth(dep)}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] border border-white/10 rounded-md disabled:opacity-60"
+      >
+        <RefreshCw className={`w-3.5 h-3.5 ${checkingHealthId === dep.id ? 'animate-spin' : ''}`} aria-hidden="true" />
+        بررسی سلامت
+      </button>
+      <button
+        type="button"
+        onClick={() => handleRollback(dep)}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-400/10 border border-sky-400/30 rounded-md"
+      >
+        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+        بازگشت
+      </button>
+    </div>
+  );
+
   return (
     <div className="flex-1 overflow-y-auto bg-[#0B0D12]">
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-        {/* Header & Mode Segmented Control */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-50">استقرار بدون سرور روی Cloudflare Workers</h1>
-            <p className="text-sm text-slate-400 mt-1.5 max-w-2xl leading-relaxed">
-              ترافیک پیام‌های تلگرام مستقیم به Worker حساب شما می‌رود و هیچ داده‌ای از سرور مرکزی عبور نمی‌کند.
-            </p>
-          </div>
-          <div className="flex items-center gap-1 p-1 bg-white/[0.06] border border-white/10 rounded-lg self-start">
-            <button
-              type="button"
-              onClick={() => setMode('dry_run')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                mode === 'dry_run' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              اجرای آزمایشی (بدون حساب)
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('live')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                mode === 'live' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              استقرار واقعی روی کلودفلر
-            </button>
-          </div>
-        </div>
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <header>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-50">استقرار روی Cloudflare Workers</h1>
+          <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
+            پیام‌های تلگرام مستقیم به Worker حساب شما می‌رسند و از هیچ سرور واسطی عبور نمی‌کنند.
+          </p>
+        </header>
 
-        {/* Pre-Deploy Validation Gate Banner */}
         {!validation.valid && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-300 mt-0.5 shrink-0" />
-              <div className="text-xs space-y-1">
+          <div role="alert" className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 text-sm">
+              <AlertCircle className="w-5 h-5 text-red-300 mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
                 <div className="font-semibold text-red-200">
-                  دروازه اعتبارسنجی: {validation.metrics.errorCount} خطای مسدودکننده پیش از آپلود شناسایی شد
+                  {validation.metrics.errorCount} خطای مسدودکننده در پایپ‌لاین
                 </div>
-                <p className="text-red-300">
-                  مطابق قاعده استقرار امن، تا زمان رفع خطاهای ساختار، SSRF یا محدودیت‌های تلگرام امکان آپلود روی Worker وجود ندارد.
-                </p>
+                <p className="text-xs text-red-300 mt-0.5">تا رفع این خطاها استقرار ممکن نیست.</p>
               </div>
             </div>
             <button
@@ -451,26 +484,46 @@ export const DeployView: React.FC<DeployViewProps> = ({
               onClick={onGoToStudio}
               className="px-3.5 py-2 text-xs font-semibold text-red-200 bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 rounded-lg whitespace-nowrap shrink-0"
             >
-              بازگشت به استودیو برای اصلاح
+              اصلاح در استودیو
             </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Main Deploy Configuration Card */}
-          <div className="lg:col-span-7 bg-[#12151d] border border-white/10 rounded-xl p-6 space-y-6 shadow-2xl shadow-black/50">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-100">
-                {mode === 'live' ? 'اتصال اعتبارنامه‌ها و تنظیمات Worker' : 'شبیه‌سازی ماشین حالت استقرار'}
-              </h2>
-              <span className="text-xs text-slate-500 font-mono" dir="ltr">
-                ESM Runtime v1.0.0
-              </span>
+        <section className="bg-[#12151d] border border-white/10 rounded-xl p-5 sm:p-6 space-y-7 shadow-2xl shadow-black/50">
+          <div className="space-y-3">
+            <h2 id="dp-method-label" className="text-sm font-semibold text-slate-100">روش استقرار</h2>
+            <div role="radiogroup" aria-labelledby="dp-method-label" className={`grid gap-2 ${methods.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+              {methods.map((m) => {
+                const active = method === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => selectMethod(m.id)}
+                    className={`text-right rounded-lg border px-3.5 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                      active ? 'border-sky-400/50 bg-sky-400/10' : 'border-white/10 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <div className={`text-sm font-medium ${active ? 'text-sky-200' : 'text-slate-200'}`}>{m.label}</div>
+                    <div className="text-xs text-slate-400 mt-0.5">{m.hint}</div>
+                  </button>
+                );
+              })}
             </div>
+            {method === 'manual' && !repo && (
+              <p className="text-xs text-slate-400 leading-relaxed">
+                برای ذخیره دائمی توکن‌ها و استقرار با Actions، در تب «اتصال‌ها» یک مخزن وصل کن.
+              </p>
+            )}
+          </div>
 
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-slate-100">تنظیمات Worker</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label htmlFor="dp-script-name" className="block font-medium text-slate-300 mb-1.5">نام اسکریپت Worker</label>
+                <label htmlFor="dp-script-name" className="block font-medium text-slate-300 mb-1.5">نام اسکریپت</label>
                 <input
                   id="dp-script-name"
                   type="text"
@@ -481,514 +534,364 @@ export const DeployView: React.FC<DeployViewProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="dp-domain" className="block font-medium text-slate-300 mb-1.5">دامنه سفارشی (پیشنهادی برای ایران)</label>
+                <label htmlFor="dp-domain" className="block font-medium text-slate-300 mb-1.5">دامنه سفارشی (اختیاری)</label>
                 <input
                   id="dp-domain"
                   type="text"
                   value={customDomain}
                   onChange={(e) => setCustomDomain(e.target.value)}
                   placeholder="bot.yourdomain.com"
+                  aria-describedby="dp-domain-hint"
                   className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
                   dir="ltr"
                 />
               </div>
             </div>
+            <p id="dp-domain-hint" className="text-xs text-slate-400 leading-relaxed">
+              <span className="font-mono" dir="ltr">*.workers.dev</span> در برخی شبکه‌های ایران در دسترس نیست؛ اگر دامنه‌ای روی Cloudflare داری، یک زیردامنه از آن را وارد کن.
+            </p>
+          </div>
 
-            {mode === 'live' && !repo && (
-              <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-3.5 space-y-1.5 text-xs">
-                <div className="font-semibold text-amber-200">استقرار واقعی به اعتبارنامه نیاز دارد</div>
-                <p className="text-amber-200/90 leading-relaxed">
-                  توکن‌ها فقط در مخزن گیت‌هاب به‌صورت secret ذخیره می‌شوند. اگر در تب «اتصال‌ها» یک مخزن وصل کنی،
-                  توکن ربات و توکن Cloudflare یک بار ذخیره می‌شوند و استقرارهای بعدی آن‌ها را از مخزن می‌خوانند.
-                  بدون مخزن، هر استقرار واقعی باید توکن‌ها را در همین فرم بگیرد.
-                </p>
-              </div>
-            )}
+          {mode === 'live' && (
+            <div className="space-y-4 text-xs">
+              <h2 className="text-sm font-semibold text-slate-100">اعتبارنامه‌ها</h2>
 
-            {mode === 'live' && repo && (
-              <div className="flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] border border-white/10 rounded-lg text-xs w-fit">
-                <button
-                  type="button"
-                  onClick={() => setSource('actions')}
-                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
-                    source === 'actions' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30 font-medium' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  استقرار با Actions مخزن
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSource('manual')}
-                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
-                    source === 'manual' ? 'bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/30 font-medium' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  استقرار دستی با توکن
-                </button>
-              </div>
-            )}
-
-            {mode === 'live' && (
-              <div className="space-y-4 pt-4 border-t border-white/[0.07] text-xs">
-                {actionsMode && (
-                  <div className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3.5 space-y-2">
-                    <div className="flex items-center gap-1.5 font-semibold text-emerald-200">
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                      <span>توکن کلادفلر از secret مخزن خوانده می‌شود</span>
+              {actionsMode && (
+                <div className="rounded-lg border border-white/10 bg-white/[0.03] divide-y divide-white/[0.07]">
+                  {[
+                    {
+                      label: 'توکن Cloudflare',
+                      ok: cfAvailable,
+                      text: cfStatus?.connected
+                        ? 'در مخزن ذخیره شده'
+                        : remembered.cloudflare
+                          ? 'در نشست؛ هنگام استقرار در مخزن ثبت می‌شود'
+                          : 'ذخیره نشده',
+                    },
+                    {
+                      label: 'توکن ربات',
+                      ok: botAvailable,
+                      text: botStatus?.connected
+                        ? `در مخزن ذخیره شده${botStatus.username ? ` (@${botStatus.username})` : ''}`
+                        : remembered.bot
+                          ? `در نشست${remembered.botUsername ? ` (@${remembered.botUsername})` : ''}؛ هنگام استقرار ثبت می‌شود`
+                          : 'ذخیره نشده',
+                    },
+                  ].map((row) => (
+                    <div key={row.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="inline-flex items-center gap-2 text-slate-200">
+                        {row.ok ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                        )}
+                        {row.label}
+                      </span>
+                      <span className={row.ok ? 'text-emerald-300' : 'text-amber-300'}>{statusBusy ? '…' : row.text}</span>
                     </div>
-                    <p className="text-emerald-300/90 leading-relaxed">
-                      استقرار داخل GitHub Actions مخزن <span className="font-mono" dir="ltr">{repo?.fullName}</span> اجرا می‌شود؛
-                      توکن با نام <span className="font-mono" dir="ltr">CLOUDFLARE_API_TOKEN</span> همان‌جا می‌ماند و دیگر پرسیده نمی‌شود.
-                      اگر توکن ربات یا توکن Cloudflare را قبلاً در فرم وارد کرده باشی، همین استقرار آن‌ها را از نشست برمی‌دارد
-                      و در مخزن ثبت می‌کند.
-                      برای ساخت فایل <span className="font-mono" dir="ltr">.github/workflows</span> توکن گیت‌هاب باید scope «workflow» داشته باشد.
+                  ))}
+                  <div className="px-3.5 py-2.5 space-y-1.5 text-slate-400 leading-relaxed">
+                    <p>
+                      استقرار در GitHub Actions مخزن <span className="font-mono" dir="ltr">{repo?.fullName}</span> اجرا می‌شود و توکن گیت‌هاب باید scope «workflow» داشته باشد.
                     </p>
+                    {!cfAvailable && !statusBusy && (
+                      <p className="text-amber-300">
+                        توکن Cloudflare را یک بار با روش «دستی با توکن» بررسی کن یا در تب «اتصال‌ها» ذخیره کن.
+                      </p>
+                    )}
                     <a
                       href={`https://github.com/${repo?.fullName}/actions/workflows/teleflow-deploy.yml`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 font-medium text-emerald-300 hover:underline"
+                      className="inline-flex items-center gap-1.5 font-medium text-sky-300 hover:underline"
                     >
-                      <Github className="w-3.5 h-3.5" />
-                      <span>مشاهده workflow در مخزن</span>
-                      <ExternalLink className="w-3 h-3" />
+                      <Github className="w-3.5 h-3.5" aria-hidden="true" />
+                      مشاهده workflow در مخزن
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
                   </div>
-                )}
+                </div>
+              )}
 
-                {actionsMode && (
-                  <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 space-y-2 text-[11px]">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-slate-300">Cloudflare secret</span>
-                      <span className={cfAvailable ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
-                        {statusBusy
-                          ? '...'
-                          : cfStatus?.connected
-                            ? 'ذخیره شده'
-                            : remembered.cloudflare
-                              ? 'از نشست — هنگام استقرار ثبت می‌شود'
-                              : 'ذخیره نشده'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-slate-300">توکن ربات</span>
-                      <span className={botAvailable ? 'text-emerald-300 font-medium' : 'text-amber-300 font-medium'}>
-                        {statusBusy
-                          ? '...'
-                          : botStatus?.connected
-                            ? `ذخیره شده${botStatus.username ? ` (@${botStatus.username})` : ''}`
-                            : remembered.bot
-                              ? `از نشست${remembered.botUsername ? ` (@${remembered.botUsername})` : ''} — هنگام استقرار ثبت می‌شود`
-                              : 'ذخیره نشده'}
-                      </span>
-                    </div>
-                    <p className="text-[10px] leading-5 text-slate-500">
-                      توجه: توکن Cloudflare اینجا برای استقرار ربات روی حساب Cloudflare شماست و جدا از میزبانی
-                      TeleFlow در Freebuff Sites است.
-                    </p>
-                    {!cfAvailable && !statusBusy && (
-                      <p className="text-amber-300">
-                        برای استقرار، ابتدا توکن Cloudflare را یک بار در فرم استقرار وارد کن یا در تب «اتصال‌ها» ذخیره کن.
-                      </p>
-                    )}
-                  </div>
-                )}
+              <div>
+                <label htmlFor="dp-bot-token" className="flex items-center font-medium text-slate-300 mb-1.5">
+                  توکن ربات تلگرام
+                  {botSaved && <SavedBadge />}
+                </label>
+                <input
+                  id="dp-bot-token"
+                  type="password"
+                  value={botToken}
+                  onChange={(e) => setBotToken(e.target.value)}
+                  placeholder={botSaved ? 'برای تعویض، توکن جدید را وارد کن' : '123456789:AAH... (از BotFather)'}
+                  autoComplete="off"
+                  className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
+                  dir="ltr"
+                />
+              </div>
 
-                {!actionsMode && (remembered.bot || remembered.cloudflare) && (
-                  <div className="rounded-lg border border-sky-400/30 bg-sky-400/10 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-semibold text-sky-200">
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                      <span>توکن‌ها روی همین مرورگر ذخیره شده‌اند</span>
-                    </div>
-                    <p className="text-sky-200/90 leading-relaxed">
-                      {remembered.bot && remembered.cloudflare
-                        ? 'توکن ربات و توکن Cloudflare یک بار ثبت شده و رمزنگاری‌شده در نشست نگه داشته می‌شوند. کادرهای زیر را خالی بگذار؛ فقط برای تعویض مقدار جدید وارد کن.'
-                        : 'بخشی از توکن‌ها ذخیره شده است؛ فقط توکن باقی‌مانده را وارد کن.'}
-                    </p>
-                    {remembered.botUsername && (
-                      <p className="text-[11px] text-sky-200/80">
-                        ربات تأییدشده:{' '}
-                        <span className="font-mono" dir="ltr">@{remembered.botUsername}</span>
-                      </p>
-                    )}
-                  </div>
-                )}
-
+              {actionsMode ? (
                 <div>
-                  <label htmlFor="dp-bot-token" className="block font-medium text-slate-300 mb-1.5">
-                    {actionsMode
-                      ? botAvailable
-                        ? 'توکن ربات تلگرام (ذخیره شده — برای تعویض وارد کن)'
-                        : 'توکن ربات تلگرام (یک بار وارد کن تا ذخیره شود)'
-                      : remembered.bot
-                        ? 'توکن ربات تلگرام (ذخیره شده — برای تعویض وارد کن)'
-                        : 'توکن ربات تلگرام (از BotFather)'}
+                  <label htmlFor="dp-account-id" className="block font-medium text-slate-300 mb-1.5">
+                    شناسه حساب Cloudflare (اختیاری)
                   </label>
                   <input
-                    id="dp-bot-token"
-                    type="password"
-                    value={botToken}
-                    onChange={(e) => setBotToken(e.target.value)}
-                    placeholder="123456789:AAH..."
+                    id="dp-account-id"
+                    type="text"
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                    placeholder="account id"
+                    aria-describedby="dp-account-id-hint"
                     autoComplete="off"
                     className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
                     dir="ltr"
                   />
-                  {(actionsMode || remembered.bot) && (
-                    <div className="mt-1.5 text-[11px] text-slate-500">
-                      اگر یک بار ذخیره شده باشد، این کادر را خالی بگذار.
-                    </div>
-                  )}
+                  <p id="dp-account-id-hint" className="mt-1.5 text-slate-400">فقط وقتی لازم است که توکن به چند حساب دسترسی دارد.</p>
                 </div>
-
-                {actionsMode ? (
+              ) : (
+                <>
                   <div>
-                    <label htmlFor="dp-account-id" className="block font-medium text-slate-300 mb-1.5">
-                      شناسه حساب Cloudflare (اختیاری)
+                    <label htmlFor="dp-cf-token" className="flex items-center font-medium text-slate-300 mb-1.5">
+                      توکن API محدود Cloudflare
+                      {remembered.cloudflare && <SavedBadge />}
                     </label>
                     <input
-                      id="dp-account-id"
-                      type="text"
-                      value={accountId}
-                      onChange={(e) => setAccountId(e.target.value)}
-                      placeholder="فقط وقتی توکن به چند حساب دسترسی دارد"
+                      id="dp-cf-token"
+                      type="password"
+                      value={cfApiToken}
+                      onChange={(e) => setCfApiToken(e.target.value)}
+                      placeholder={remembered.cloudflare ? 'برای تعویض، توکن جدید را وارد کن' : 'Workers Scripts: Edit'}
                       autoComplete="off"
                       className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
                       dir="ltr"
                     />
+                    <p className="mt-1.5 flex items-center gap-1.5 text-slate-400">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                      توکن‌ها در کد Worker نوشته نمی‌شوند و به‌صورت Cloudflare Secret ثبت می‌شوند.
+                    </p>
                   </div>
-                ) : (
-                  <>
-                    <div>
-                      <label htmlFor="dp-cf-token" className="block font-medium text-slate-300 mb-1.5">Cloudflare Scoped API Token (استقرار دستی)</label>
-                      <input
-                        id="dp-cf-token"
-                        type="password"
-                        value={cfApiToken}
-                        onChange={(e) => setCfApiToken(e.target.value)}
-                        placeholder={
-                          remembered.cloudflare
-                            ? 'ذخیره شده — برای تعویض مقدار جدید وارد کن'
-                            : 'توکن با مجوز محدود Workers Scripts: Edit'
-                        }
-                        autoComplete="off"
-                        className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
-                        dir="ltr"
-                      />
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span>توکن‌ها هرگز در کد Worker نوشته نمی‌شوند و مستقیم به‌صورت Cloudflare Secrets ثبت می‌گردند.</span>
-                      </div>
-                    </div>
 
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        disabled={
-                          verifying ||
-                          (!botToken.trim() && !remembered.bot) ||
-                          (!cfApiToken.trim() && !remembered.cloudflare)
-                        }
-                        onClick={handleVerifyTokens}
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-200 bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] disabled:opacity-50 rounded-lg transition-colors"
-                      >
-                        <KeyRound className="w-3.5 h-3.5" />
-                        <span>{verifying ? 'در حال بررسی توکن‌ها...' : 'بررسی اعتبار توکن‌ها'}</span>
-                      </button>
-
-                      {verifiedInfo && (
-                        <span role="status" className="text-xs text-emerald-300 font-medium">
-                          تأیید شد: @{verifiedInfo.botUsername} · {verifiedInfo.accounts.length} حساب کلودفلر
-                        </span>
-                      )}
-                    </div>
-
-                    {verifiedInfo && verifiedInfo.accounts.length > 1 && (
-                      <div>
-                        <label htmlFor="dp-account" className="block font-medium text-slate-300 mb-1.5">انتخاب حساب Cloudflare</label>
-                        <select
-                          id="dp-account"
-                          value={verifiedInfo.selectedAccountId}
-                          onChange={(e) =>
-                            setVerifiedInfo({ ...verifiedInfo, selectedAccountId: e.target.value })
-                          }
-                          className="tf-select tf-input w-full px-3 py-2 text-xs"
-                        >
-                          {verifiedInfo.accounts.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {a.name} ({a.id.slice(0, 8)}…)
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            {errorMsg?.trim() && (
-              <div role="alert" className="p-3.5 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-300 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div className="space-y-2 min-w-0">
-                  <div>{errorMsg}</div>
                   <div className="flex flex-wrap items-center gap-3">
-                    {reauthRequired && (
-                      <a
-                        href="/api/auth/github/start"
-                        className="inline-flex items-center gap-1.5 font-semibold text-red-200 underline"
-                      >
-                        <Github className="w-3.5 h-3.5" />
-                        <span>ورود دوباره با گیت‌هاب و اجازه‌ی workflow</span>
-                      </a>
-                    )}
-                    {runUrl && (
-                      <a
-                        href={runUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 font-medium text-red-200 underline"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>مشاهده لاگ اجرای Actions</span>
-                      </a>
+                    <button
+                      type="button"
+                      disabled={
+                        verifying ||
+                        (!botToken.trim() && !remembered.bot) ||
+                        (!cfApiToken.trim() && !remembered.cloudflare)
+                      }
+                      onClick={handleVerifyTokens}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-200 bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] disabled:opacity-50 rounded-lg transition-colors"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                      {verifying ? 'در حال بررسی…' : 'بررسی اعتبار توکن‌ها'}
+                    </button>
+                    {verifiedInfo && (
+                      <span role="status" className="text-xs text-emerald-300 font-medium">
+                        تأیید شد: @{verifiedInfo.botUsername} · {verifiedInfo.accounts.length} حساب Cloudflare
+                      </span>
                     )}
                   </div>
-                </div>
-              </div>
-            )}
 
-            {runUrl && !errorMsg && (
-              <a
-                href={runUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-sky-200"
-              >
-                <Github className="w-3.5 h-3.5" />
-                <span>مشاهده اجرای Actions در گیت‌هاب</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={deploying || !validation.valid || (actionsMode && !cfAvailable)}
-                onClick={handleDeploy}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <Rocket className="w-4 h-4" />
-                <span>
-                  {deploying
-                    ? actionsMode
-                      ? 'اجرای workflow در گیت‌هاب...'
-                      : 'در حال اجرای مراحل استقرار...'
-                    : mode === 'live'
-                      ? actionsMode
-                        ? 'استقرار با secret مخزن'
-                        : 'استقرار و اتصال Webhook'
-                      : 'اجرای آزمایشی استقرار'}
-                </span>
-              </button>
-
-              {/* Escape Hatch: Full Project Export */}
-              <button
-                type="button"
-                onClick={handleExportProject}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-200 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 rounded-lg transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>دانلود پروژه کامل Workers (Escape Hatch)</span>
-              </button>
-            </div>
-
-            {/* Atomic Stages Timeline */}
-            {steps.length > 0 && (
-              <div className="pt-5 border-t border-white/[0.07] space-y-2.5">
-                <div className="text-xs font-semibold text-slate-100">گزارش گام‌به‌گام ماشین حالت استقرار</div>
-                <div className="divide-y divide-white/[0.07] border border-white/[0.08] rounded-lg overflow-hidden">
-                  {steps.map((st, idx) => (
-                    <div key={`${st.stage}-${idx}`} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs bg-white/[0.02]">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        {st.status === 'ok' && (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
-                        )}
-                        {st.status === 'error' && (
-                          <AlertCircle className="w-4 h-4 text-red-400 mt-0.5 shrink-0" />
-                        )}
-                        {st.status === 'running' && (
-                          <Loader2 className="w-4 h-4 text-sky-400 mt-0.5 shrink-0 animate-spin" />
-                        )}
-                        {st.status === 'pending' && (
-                          <Circle className="w-4 h-4 text-slate-600 mt-0.5 shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="font-medium text-slate-100">{st.labelFa}</div>
-                          {st.detail ? (
-                            <div className="text-[11px] text-slate-500 truncate">{st.detail}</div>
-                          ) : null}
-                        </div>
-                      </div>
-                      <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0" dir="ltr">
-                        {st.durationMs}ms
-                      </span>
+                  {verifiedInfo && verifiedInfo.accounts.length > 1 && (
+                    <div>
+                      <label htmlFor="dp-account" className="block font-medium text-slate-300 mb-1.5">حساب Cloudflare</label>
+                      <select
+                        id="dp-account"
+                        value={verifiedInfo.selectedAccountId}
+                        onChange={(e) => setVerifiedInfo({ ...verifiedInfo, selectedAccountId: e.target.value })}
+                        className="tf-select tf-input w-full px-3 py-2 text-xs"
+                      >
+                        {verifiedInfo.accounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name} ({a.id.slice(0, 8)}…)
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Scoped API Token Wizard + Iran Custom Domain Guide */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="bg-[#12151d] border border-white/10 rounded-xl p-5 space-y-4 shadow-2xl shadow-black/50">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  ویزارد ساخت توکن محدود Cloudflare
-                </h2>
-                <button
-                  type="button"
-                  aria-expanded={showWizard}
-                  aria-controls="deploy-wizard-steps"
-                  onClick={() => setShowWizard((v) => !v)}
-                  className="text-xs text-sky-300 hover:underline"
-                >
-                  {showWizard ? 'بستن راهنما' : 'نمایش راهنما'}
-                </button>
-              </div>
-              {showWizard && (
-                <ol id="deploy-wizard-steps" className="space-y-3 text-xs text-slate-400 leading-relaxed list-decimal pr-4">
-                  <li>
-                    وارد بخش <span className="font-semibold text-slate-200">My Profile → API Tokens</span> در داشبورد Cloudflare شوید و روی <span className="font-semibold text-slate-200">Create Custom Token</span> کلیک کنید.
-                  </li>
-                  <li>
-                    فقط این سه مجوز حداقل را فعال کنید (بدون دسترسی به سایر بخش‌ها):
-                    <div className="mt-1.5 space-y-1 font-mono text-[11px] text-slate-300 bg-white/[0.03] border border-white/[0.08] rounded-lg p-2.5" dir="ltr">
-                      <div>Account · Workers Scripts · Edit</div>
-                      <div>Account · Account Settings · Read</div>
-                      <div>Account · Workers KV Storage · Edit</div>
-                    </div>
-                  </li>
-                  <li>
-                    توکن تولیدشده را کپی و در کادر مقابل وارد کنید. هر زمان بخواهید می‌توانید از داشبورد کلودفلر آن را لغو (Revoke) نمایید.
-                  </li>
-                </ol>
+                  )}
+                </>
               )}
-              <a
-                href="https://dash.cloudflare.com/profile/api-tokens"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-sky-200"
-              >
-                <span>باز کردن صفحه API Tokens در کلودفلر</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
 
-            {/* Critique #2: Custom Domain Guidance for Iran */}
-            <div className="bg-[#12151d] border border-white/10 rounded-xl p-5 space-y-2.5 shadow-2xl shadow-black/50">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <Globe className="w-4 h-4 text-slate-400" />
-                <span>نکته پایداری و دامنه سفارشی</span>
+              {showTokenGuide && (
+                <details className="rounded-lg border border-white/10 bg-white/[0.02]">
+                  <summary className="cursor-pointer px-3.5 py-2.5 font-medium text-sky-300">ساخت توکن محدود Cloudflare</summary>
+                  <div className="px-3.5 pb-3.5 space-y-3 text-slate-400 leading-relaxed">
+                    <ol className="space-y-2 list-decimal pr-4">
+                      <li>
+                        در داشبورد Cloudflare به <span className="font-medium text-slate-200" dir="ltr">My Profile → API Tokens</span> برو و{' '}
+                        <span className="font-medium text-slate-200" dir="ltr">Create Token</span> را بزن.
+                      </li>
+                      <li>
+                        فقط این مجوزها را بده:
+                        <div className="mt-1.5 space-y-1 font-mono text-[11px] text-slate-300 bg-white/[0.03] border border-white/[0.08] rounded-lg p-2.5" dir="ltr">
+                          <div>Account · Workers Scripts · Edit</div>
+                          <div>Account · Account Settings · Read</div>
+                          <div>Account · Workers KV Storage · Edit</div>
+                        </div>
+                      </li>
+                      <li>توکن را کپی کن و اینجا وارد کن. هر وقت خواستی می‌توانی آن را از داشبورد لغو کنی.</li>
+                    </ol>
+                    <a
+                      href="https://dash.cloudflare.com/profile/api-tokens"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 font-medium text-sky-300 hover:text-sky-200"
+                    >
+                      باز کردن صفحه API Tokens
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
+
+          {errorMsg?.trim() && (
+            <div role="alert" className="p-3.5 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-300 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-2 min-w-0">
+                <div>{errorMsg}</div>
+                <div className="flex flex-wrap items-center gap-3">
+                  {reauthRequired && (
+                    <a href="/api/auth/github/start" className="inline-flex items-center gap-1.5 font-semibold text-red-200 underline">
+                      <Github className="w-3.5 h-3.5" aria-hidden="true" />
+                      ورود دوباره با گیت‌هاب و اجازه‌ی workflow
+                    </a>
+                  )}
+                  {runUrl && (
+                    <a href={runUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-medium text-red-200 underline">
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      مشاهده لاگ اجرای Actions
+                    </a>
+                  )}
+                </div>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                به‌دلیل محدودیت دسترسی به ساب‌دامین‌های <span className="font-mono" dir="ltr">*.workers.dev</span> در برخی شبکه‌ها، توصیه می‌شود در بخش <span className="font-medium text-slate-200">Workers Routes</span> یک زیردامنه شخصی متصل کنید. ارتباط سرورهای تلگرام با Worker مستقیم است و نیاز به فیلترشکن ندارد.
-              </p>
             </div>
-          </div>
-        </div>
+          )}
 
-        {/* Deployment History & Drift Detection Table */}
-        <div className="bg-[#12151d] border border-white/10 rounded-xl overflow-hidden shadow-2xl shadow-black/50">
-          <div className="px-6 py-4 border-b border-white/[0.07] flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100">تاریخچه استقرارها و پایش همگرایی (Drift)</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                بررسی سلامت مسیر /__health و بازگشت یک‌کلیک به نسخه قبلی بدون تغییر Webhook
-              </p>
+          {runUrl && !errorMsg && (
+            <a href={runUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-sky-200">
+              <Github className="w-3.5 h-3.5" aria-hidden="true" />
+              مشاهده اجرای Actions در گیت‌هاب
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+            </a>
+          )}
+
+          <div className="pt-5 border-t border-white/[0.07] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleExportProject}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-white/[0.05] rounded-lg transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              دانلود پروژه Worker
+            </button>
+            <button
+              type="button"
+              disabled={deploying || !validation.valid || (actionsMode && !cfAvailable)}
+              onClick={handleDeploy}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-slate-400 rounded-lg transition-colors"
+            >
+              {deploying ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Rocket className="w-4 h-4" aria-hidden="true" />}
+              {deploying
+                ? actionsMode
+                  ? 'اجرای workflow در گیت‌هاب…'
+                  : 'در حال استقرار…'
+                : method === 'dry_run'
+                  ? 'اجرای آزمایشی'
+                  : actionsMode
+                    ? 'استقرار با secretهای مخزن'
+                    : 'استقرار و اتصال Webhook'}
+            </button>
+          </div>
+
+          {steps.length > 0 && (
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-slate-100">مراحل استقرار</h3>
+              <ol className="divide-y divide-white/[0.07] border border-white/[0.08] rounded-lg overflow-hidden">
+                {steps.map((st, idx) => (
+                  <li key={`${st.stage}-${idx}`} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs bg-white/[0.02]">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {st.status === 'ok' && <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" aria-hidden="true" />}
+                      {st.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400 mt-0.5 shrink-0" aria-hidden="true" />}
+                      {st.status === 'running' && <Loader2 className="w-4 h-4 text-sky-400 mt-0.5 shrink-0 animate-spin" aria-hidden="true" />}
+                      {st.status === 'pending' && <Circle className="w-4 h-4 text-slate-600 mt-0.5 shrink-0" aria-hidden="true" />}
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-100">{st.labelFa}</div>
+                        {st.detail ? <div className="text-[11px] text-slate-400 truncate">{st.detail}</div> : null}
+                      </div>
+                    </div>
+                    <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0" dir="ltr">
+                      {st.durationMs}ms
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </div>
-            <span className="text-xs text-slate-500 tabular-nums">{deployments.length} استقرار ثبت‌شده</span>
+          )}
+        </section>
+
+        <section className="bg-[#12151d] border border-white/10 rounded-xl overflow-hidden shadow-2xl shadow-black/50">
+          <div className="px-5 sm:px-6 py-4 border-b border-white/[0.07] flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100">تاریخچه استقرار</h2>
+              <p className="text-xs text-slate-400 mt-0.5">بررسی سلامت از مسیر /__health و بازگشت به نسخه قبلی</p>
+            </div>
+            <span className="text-xs text-slate-400 tabular-nums whitespace-nowrap">{deployments.length} مورد</span>
           </div>
 
           {deployments.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              هنوز استقراری انجام نشده است. می‌توانید همین حالا «اجرای آزمایشی استقرار» را امتحان کنید.
-            </div>
+            <div className="p-8 text-center text-xs text-slate-400">هنوز استقراری انجام نشده است. با «اجرای آزمایشی» شروع کن.</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-white/[0.03] border-b border-white/[0.07] text-slate-400">
-                  <tr>
-                    <th className="py-2.5 px-4 font-medium">اسکریپت / ربات</th>
-                    <th className="py-2.5 px-4 font-medium">نشانی Endpoint</th>
-                    <th className="py-2.5 px-4 font-medium">نسخه (Build Hash)</th>
-                    <th className="py-2.5 px-4 font-medium">وضعیت</th>
-                    <th className="py-2.5 px-4 font-medium text-left">عملیات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.07]">
-                  {deployments.map((dep) => (
-                    <tr key={dep.id} className="hover:bg-white/[0.03]">
-                      <td className="py-3 px-4">
-                        <div className="font-mono font-medium text-slate-100" dir="ltr">
-                          {dep.scriptName}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          @{dep.botUsername} · {dep.mode === 'live' ? 'واقعی' : 'آزمایشی'}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-slate-300" dir="ltr">
-                        {dep.url}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-slate-400 tabular-nums" dir="ltr">
-                        {dep.buildHash}
-                      </td>
-                      <td className="py-3 px-4">
-                        {dep.status === 'healthy' ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>فعال و سالم</span>
-                          </span>
-                        ) : dep.status === 'drifted' ? (
-                          <span className="inline-flex items-center gap-1 text-red-300 font-medium">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            <span>عدم همگرایی (Drifted)</span>
-                          </span>
-                        ) : (
-                          <span className="text-amber-300 font-medium">فعال (تأییدنشده)</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            disabled={checkingHealthId === dep.id}
-                            onClick={() => handleCheckHealth(dep)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:bg-white/[0.06] border border-white/10 rounded-md"
-                          >
-                            <RefreshCw
-                              className={`w-3 h-3 ${checkingHealthId === dep.id ? 'animate-spin' : ''}`}
-                            />
-                            <span>بررسی سلامت</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRollback(dep)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-400/10 border border-sky-400/30 rounded-md"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>بازگشت</span>
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <ul className="md:hidden divide-y divide-white/[0.07]">
+                {deployments.map((dep) => (
+                  <li key={dep.id} className="px-5 py-4 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono font-medium text-slate-100 truncate" dir="ltr">{dep.scriptName}</span>
+                      {renderStatus(dep)}
+                    </div>
+                    <div className="text-slate-400">
+                      @{dep.botUsername} · {dep.mode === 'live' ? 'واقعی' : 'آزمایشی'} ·{' '}
+                      <span className="font-mono" dir="ltr">{dep.buildHash}</span>
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-300 break-all" dir="ltr">{dep.url}</div>
+                    {renderActions(dep)}
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs text-right">
+                  <thead className="bg-white/[0.03] border-b border-white/[0.07] text-slate-400">
+                    <tr>
+                      <th className="py-2.5 px-4 font-medium">اسکریپت / ربات</th>
+                      <th className="py-2.5 px-4 font-medium">نشانی</th>
+                      <th className="py-2.5 px-4 font-medium">نسخه</th>
+                      <th className="py-2.5 px-4 font-medium">وضعیت</th>
+                      <th className="py-2.5 px-4 font-medium"><span className="sr-only">عملیات</span></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.07]">
+                    {deployments.map((dep) => (
+                      <tr key={dep.id} className="hover:bg-white/[0.03]">
+                        <td className="py-3 px-4">
+                          <div className="font-mono font-medium text-slate-100" dir="ltr">{dep.scriptName}</div>
+                          <div className="text-[11px] text-slate-400">
+                            @{dep.botUsername} · {dep.mode === 'live' ? 'واقعی' : 'آزمایشی'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-slate-300" dir="ltr">{dep.url}</td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-slate-400 tabular-nums" dir="ltr">{dep.buildHash}</td>
+                        <td className="py-3 px-4">{renderStatus(dep)}</td>
+                        <td className="py-3 px-4">{renderActions(dep)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );
