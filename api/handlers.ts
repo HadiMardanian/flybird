@@ -155,8 +155,16 @@ async function handleVerify(request: Request, env: ApiEnv) {
       );
     }
 
+    // Keep the account the user already picked; only default to the first one when
+    // there is no stored choice yet.
+    const chosenAccountId = session?.deploy?.accountId || cfData.result[0]?.id;
     // Remember the credentials so the next deploy does not ask for them again.
-    const remembered = { cloudflare: true, bot: true, botUsername: tgData.result.username };
+    const remembered = {
+      cloudflare: true,
+      bot: true,
+      botUsername: tgData.result.username,
+      accountId: chosenAccountId ?? null,
+    };
     const rememberCookie = session
       ? await sessionCookie(
           request,
@@ -164,7 +172,7 @@ async function handleVerify(request: Request, env: ApiEnv) {
             botToken,
             cfApiToken,
             botUsername: tgData.result.username,
-            accountId: cfData.result[0]?.id,
+            accountId: chosenAccountId,
           }),
           env
         )
@@ -437,7 +445,7 @@ async function handleExecute(request: Request, env: ApiEnv) {
           code: 'upload_error',
           error: uploadJson.errors?.[0]?.message || 'آپلود Worker در Cloudflare با خطا مواجه شد.',
           steps,
-          remembered: { cloudflare: true, bot: true, botUsername },
+          remembered: { cloudflare: true, bot: true, botUsername, accountId },
         },
         502,
         rememberCookie ? { 'set-cookie': rememberCookie } : {}
@@ -508,7 +516,7 @@ async function handleExecute(request: Request, env: ApiEnv) {
           code: 'webhook_error',
           error: whData.description || 'ثبت Webhook تلگرام ناموفق بود (اسکریپت شما حفظ شده است).',
           steps,
-          remembered: { cloudflare: true, bot: true, botUsername },
+          remembered: { cloudflare: true, bot: true, botUsername, accountId },
         },
         502,
         rememberCookie ? { 'set-cookie': rememberCookie } : {}
@@ -558,7 +566,7 @@ async function handleExecute(request: Request, env: ApiEnv) {
           deployedAt: new Date().toISOString(),
         },
         steps,
-        remembered: { cloudflare: true, bot: true, botUsername },
+        remembered: { cloudflare: true, bot: true, botUsername, accountId },
       },
       200,
       rememberCookie ? { 'set-cookie': rememberCookie } : {}

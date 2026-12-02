@@ -27,6 +27,7 @@ export interface SessionInfo {
     cloudflare: boolean;
     bot: boolean;
     botUsername: string | null;
+    accountId: string | null;
   } | null;
 }
 

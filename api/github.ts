@@ -258,6 +258,9 @@ export async function handleSession(request: Request, env: ApiEnv) {
           cloudflare: Boolean(session.deploy?.cfApiToken),
           bot: Boolean(session.deploy?.botToken),
           botUsername: session.deploy?.botUsername ?? null,
+          // The account the user last deployed to, so a multi-account token keeps
+          // preselecting the same account instead of falling back to the first.
+          accountId: session.deploy?.accountId ?? null,
         }
       : null,
   });
