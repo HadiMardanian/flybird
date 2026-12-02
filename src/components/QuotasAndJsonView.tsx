@@ -35,14 +35,15 @@ export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) 
     },
     {
       label: 'سقف زیردرخواست HTTP در یک مسیر',
-      value: `${metrics.maxHttpInPath} از ۵`,
+      value: `${metrics.maxHttpInPath} / 5`,
       limit: 'سقف کل کلودفلر: ۵۰ زیردرخواست',
       status: metrics.maxHttpInPath > 5 ? 'warn' : 'ok',
       note: 'فراخوانی KV، D1 و Telegram Bot API نیز در بودجه ۵۰ زیردرخواست حساب می‌شوند.',
     },
     {
       label: 'بیشترین طول callback_data دکمه‌ها',
-      value: `${metrics.maxCallbackBytes} / 64 بایت`,
+      value: `${metrics.maxCallbackBytes} / 64`,
+      unit: 'بایت',
       limit: 'محدودیت رسمی تلگرام: ۶۴ بایت UTF-8',
       status: metrics.maxCallbackBytes > 64 ? 'error' : 'ok',
       note: 'استفاده از شناسه‌های کوتاه (≤ ۸ کاراکتر) این سقف را تضمین می‌کند.',
@@ -108,8 +109,11 @@ export const QuotasView: React.FC<QuotasViewProps> = ({ pipeline, validation }) 
                   <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
                 )}
               </div>
-              <div className="text-xl font-semibold text-slate-50 font-mono tabular-nums" dir="ltr">
-                {item.value}
+              <div className="flex items-baseline gap-1.5 text-xl font-semibold text-slate-50">
+                <span className="font-mono tabular-nums" dir="ltr">
+                  {item.value}
+                </span>
+                {item.unit && <span className="text-sm font-medium text-slate-400">{item.unit}</span>}
               </div>
               <div className="text-[11px] font-medium text-slate-300">{item.limit}</div>
               <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-white/[0.07]">
@@ -253,7 +257,7 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
               منطق ربات به صورت داده خالص (JSON نسخه‌دار) است و توسط یک مفسر ثابت روی Cloudflare Workers اجرا می‌شود.
             </p>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-white/[0.06] border border-white/[0.07] rounded-lg self-start">
+          <div className="flex items-center gap-1 p-1 bg-white/[0.06] border border-white/[0.07] rounded-lg self-start max-w-full overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => setSubTab('pipeline')}
@@ -286,7 +290,7 @@ export const JsonExportView: React.FC<JsonExportViewProps> = ({ pipeline, onAppl
 
         <div className="bg-[#0f1219] border border-white/[0.07] rounded-xl overflow-hidden shadow-lg shadow-black/30">
           <div className="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3 bg-white/[0.03]">
-            <div className="flex items-center gap-3 text-xs text-slate-400 font-mono" dir="ltr">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-mono whitespace-nowrap" dir="ltr">
               <span className="font-semibold text-sky-300">{activeFilename}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">build #{bundle.buildHash}</span>

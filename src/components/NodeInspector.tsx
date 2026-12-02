@@ -514,7 +514,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                                     action: e.target.value as 'goto' | 'url',
                                   })
                                 }
-                                className="tf-input tf-select px-2 py-1 text-[11px]"
+                                className="tf-input tf-select w-28 shrink-0 px-2 py-1 text-[11px]"
                               >
                                 <option value="goto">رفتن به گره</option>
                                 <option value="url">لینک بیرونی</option>

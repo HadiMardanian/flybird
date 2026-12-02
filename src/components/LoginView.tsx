@@ -22,7 +22,7 @@ const HIGHLIGHTS = [
   {
     icon: Rocket,
     title: 'استقرار بدون سرور',
-    body: 'ربه‌وت روی Cloudflare Workers دیپلوی می‌شود و Webhook تلگرام خودکار وصل می‌گردد.',
+    body: 'ربات روی Cloudflare Workers دیپلوی می‌شود و Webhook تلگرام خودکار وصل می‌گردد.',
   },
 ];
 
@@ -63,9 +63,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ info, onSignedIn, notice }
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.06] ring-1 ring-white/15">
                 <span className="block h-2 w-2 rounded-full bg-sky-400" />
               </span>
-              <span className="text-[11px] font-medium uppercase tracking-[0.28em] text-slate-400">
-                TeleFlow Studio
-              </span>
+              <span className="text-xs font-medium text-slate-400">استودیوی تلگرافلو</span>
             </div>
 
             <h1 className="mt-8 text-[2.35rem] font-bold leading-[1.15] tracking-tight text-white sm:text-5xl">
@@ -74,12 +72,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ info, onSignedIn, notice }
               <span className="text-slate-400">در گیت‌هاب خودت</span> نگه دار.
             </h1>
 
-            <p className="mt-6 max-w-lg text-sm leading-7 text-slate-400">
+            <p className="mt-6 hidden max-w-lg text-sm leading-7 text-slate-400 sm:block">
               بدون سرور و بدون پایگاه‌داده. برای شروع با گیت‌هاب وارد شو، یک مخزن تازه برای
               ورک‌فلو بساز و توکن کلودفلر را همان‌جا به‌عنوان Secret ثبت کن.
             </p>
 
-            <ul className="mt-10 space-y-4">
+            <ul className="mt-10 hidden space-y-4 sm:block">
               {HIGHLIGHTS.map((item, index) => (
                 <li
                   key={item.title}
@@ -153,13 +151,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ info, onSignedIn, notice }
                       placeholder="ghp_..."
                       autoComplete="off"
                       dir="ltr"
-                      className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-400/60 focus:outline-none"
+                      className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={busy || token.trim().length < 20}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500/90 px-4 py-2.5 text-xs font-semibold text-slate-950 transition-colors duration-300 hover:bg-sky-400 disabled:opacity-40"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500/90 px-4 py-2.5 text-xs font-semibold text-slate-950 transition-colors duration-300 hover:bg-sky-400 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-slate-400"
                   >
                     {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />}
                     {busy ? 'در حال بررسی توکن...' : 'ورود با توکن'}

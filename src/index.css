@@ -179,6 +179,15 @@
 }
 
 /* Scrollbars */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #2a3040 transparent;

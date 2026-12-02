@@ -487,7 +487,7 @@ export const DeployView: React.FC<DeployViewProps> = ({
                   type="text"
                   value={customDomain}
                   onChange={(e) => setCustomDomain(e.target.value)}
-                  placeholder="bot.yourdomain.com (اختیاری)"
+                  placeholder="bot.yourdomain.com"
                   className="tf-input w-full px-3 py-2 font-mono text-left text-xs"
                   dir="ltr"
                 />

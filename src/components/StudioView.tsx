@@ -24,6 +24,9 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
+  Link2,
+  Shapes,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   KeyboardConfig,
@@ -64,7 +67,10 @@ const nodeTypes = {
   pipelineNode: FlowNodeCard,
 };
 
-const FIT_VIEW_OPTIONS = { padding: 0.22 };
+const FIT_VIEW_OPTIONS = { padding: '24px', maxZoom: 1 } as const;
+const READABLE_ZOOM = 0.6;
+const NODE_CARD_WIDTH = 244;
+const DESKTOP_SIDEBARS_WIDTH = 670;
 const PRO_OPTIONS = { hideAttribution: true };
 
 /**
@@ -76,6 +82,30 @@ const PRO_OPTIONS = { hideAttribution: true };
 const usesDrawerPanels = () =>
   window.matchMedia('(pointer: coarse)').matches ||
   !window.matchMedia('(min-width: 1024px)').matches;
+
+/**
+ * Initial viewport: fit only the nodes near the flow's start that fit at a readable
+ * zoom, instead of shrinking the whole graph until node text is illegible.
+ */
+function buildInitialFitViewOptions(nodes: PipelineNode[]) {
+  if (nodes.length === 0) return FIT_VIEW_OPTIONS;
+  const positions = nodes.map((node, index) => ({
+    id: node.id,
+    x: nodePosition(node, index).x,
+    isStart: NODE_CATALOG.find((entry) => entry.type === node.type)?.category === 'trigger',
+  }));
+  const starts = positions.filter((n) => n.isStart);
+  const canvasWidth = window.innerWidth - (usesDrawerPanels() ? 0 : DESKTOP_SIDEBARS_WIDTH);
+  const minX = Math.min(...(starts.length > 0 ? starts : positions).map((n) => n.x));
+  const maxX = minX + canvasWidth / READABLE_ZOOM - NODE_CARD_WIDTH;
+  return {
+    ...FIT_VIEW_OPTIONS,
+    nodes: positions.filter((n) => n.x >= minX && n.x <= maxX).map((n) => ({ id: n.id })),
+  };
+}
+
+const nodePosition = (node: PipelineNode, index: number) =>
+  node.ui ?? { x: 60 + (index % 4) * 300, y: 80 + Math.floor(index / 4) * 180 };
 
 const CATEGORY_ORDER: { key: NodeCategory; label: string }[] = [
   { key: 'trigger', label: 'شروع‌کننده‌ها' },
@@ -100,6 +130,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [showHistoryPopover, setShowHistoryPopover] = useState(false);
   const [showTemplatesPopover, setShowTemplatesPopover] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  // Computed once: React Flow only applies fitViewOptions on its initial fit.
+  const initialFitViewOptions = useMemo(() => buildInitialFitViewOptions(pipeline.nodes), []);
+
   const [showMiniMap, setShowMiniMap] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(MINIMAP_PREF_KEY);
@@ -138,6 +171,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const prevNodeCountRef = useRef<number>(pipeline.nodes.length);
 
   const templatesPopoverRef = useRef<HTMLDivElement | null>(null);
+  const addedNodeIdRef = useRef<string | null>(null);
+  const refitPendingRef = useRef(false);
   const historyPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -188,14 +223,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return () => document.removeEventListener('keydown', onKey);
   }, [showMobilePalette, showMobileInspector]);
 
-  // Auto-fit the canvas viewport whenever a node is added (e.g. from the palette),
-  // so the new node stays visible without manual panning/zooming. Desktop unaffected.
+  // Refit after a node is added (focusing it on drawer layouts) or the pipeline is
+  // replaced by a template/snapshot (framing the flow's start).
   useEffect(() => {
-    if (pipeline.nodes.length > prevNodeCountRef.current && reactFlowInstanceRef.current) {
+    const shouldRefit = pipeline.nodes.length > prevNodeCountRef.current || refitPendingRef.current;
+    refitPendingRef.current = false;
+    if (shouldRefit && reactFlowInstanceRef.current) {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           try {
-            reactFlowInstanceRef.current?.fitView?.(FIT_VIEW_OPTIONS);
+            const addedId = addedNodeIdRef.current;
+            addedNodeIdRef.current = null;
+            let options: ReturnType<typeof buildInitialFitViewOptions> = FIT_VIEW_OPTIONS;
+            if (usesDrawerPanels()) {
+              options = addedId
+                ? { ...FIT_VIEW_OPTIONS, nodes: [{ id: addedId }] }
+                : buildInitialFitViewOptions(pipeline.nodes);
+            }
+            reactFlowInstanceRef.current?.fitView?.(options);
           } catch {
             // ignore
           }
@@ -203,7 +248,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       });
     }
     prevNodeCountRef.current = pipeline.nodes.length;
-  }, [pipeline.nodes.length]);
+  }, [pipeline.nodes]);
 
   // Keyboard-occlusion guard for bottom-sheet forms on touch devices: scroll the
   // focused input into view and track the visual viewport so sheets shrink above
@@ -307,7 +352,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     return pipeline.nodes.map((node, index) => ({
       id: node.id,
       type: 'pipelineNode',
-      position: node.ui ?? { x: 60 + (index % 4) * 300, y: 80 + Math.floor(index / 4) * 180 },
+      position: nodePosition(node, index),
       selected: node.id === selectedNodeId,
       data: {
         pipelineNode: node,
@@ -379,7 +424,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 source: node.id,
                 target: btn.target,
                 type: 'smoothstep',
-                style: { stroke: '#64748b', strokeWidth: 1.25, strokeDasharray: '4 4' },
+                style: { stroke: '#64748b', strokeWidth: 1.25, strokeDasharray: '4 4', opacity: 0.55 },
                 markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b', width: 14, height: 14 },
               });
             }
@@ -463,6 +508,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       newId = `n_${seq}`;
     }
 
+    addedNodeIdRef.current = newId;
     const lastNode = pipeline.nodes[pipeline.nodes.length - 1];
     const basePos = lastNode?.ui ?? { x: 120, y: 120 };
     const newNode: PipelineNode = {
@@ -620,24 +666,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Contextual Workspace Toolbar */}
       <div className="h-auto min-h-12 bg-[#0f1219] border-b border-white/[0.07] px-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 py-2 sm:py-0">
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
-            <span className="font-semibold text-white truncate max-w-[200px]">
+            <span className="font-semibold text-white truncate min-w-[4.5rem] max-w-[200px]">
               {pipeline.meta.name}
             </span>
             <span aria-hidden="true" className="text-slate-300">
               /
             </span>
             <span className="tabular-nums whitespace-nowrap">{validation.metrics.nodeCount} گره</span>
-            <span aria-hidden="true" className="text-slate-300">
+            <span aria-hidden="true" className="hidden sm:inline text-slate-300">
               ·
             </span>
-            <span className="font-mono tabular-nums whitespace-nowrap" dir="ltr">
+            <span className="hidden sm:inline font-mono tabular-nums whitespace-nowrap" dir="ltr">
               {(validation.metrics.pipelineBytes / 1024).toFixed(1)} KB
             </span>
           </div>
 
-          <div className="h-4 w-px bg-white/10" aria-hidden="true" />
+          <div className="hidden sm:block h-4 w-px bg-white/10" aria-hidden="true" />
 
           {/* Template Picker */}
           <div ref={templatesPopoverRef} className="relative">
@@ -651,15 +697,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
             >
-              <Layers className="w-3.5 h-3.5 text-slate-400" />
-              <span>قالب‌های فارسی</span>
+              <Layers className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">قالب‌های فارسی</span>
             </button>
             {showTemplatesPopover && (
               <div
                 id="studio-templates-popover"
                 role="group"
                 aria-label="قالب‌های آماده"
-                className="absolute right-0 mt-1.5 w-80 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
+                className="absolute right-0 mt-1.5 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
               >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-white/[0.07]">
                   انتخاب قالب آماده (جایگزینی روی بوم)
@@ -669,6 +715,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     key={tpl.id}
                     type="button"
                     onClick={() => {
+                      refitPendingRef.current = true;
                       onLoadTemplate(tpl.id);
                       setSelectedNodeId(tpl.pipeline.nodes[1]?.id ?? tpl.pipeline.nodes[0]?.id ?? null);
                       setShowTemplatesPopover(false);
@@ -698,15 +745,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
             >
-              <History className="w-3.5 h-3.5 text-slate-400" />
-              <span className="tabular-nums">نسخه‌ها ({snapshots.length})</span>
+              <History className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              <span className="tabular-nums">
+                <span className="sr-only sm:not-sr-only">نسخه‌ها </span>({snapshots.length})
+              </span>
             </button>
             {showHistoryPopover && (
               <div
                 id="studio-history-popover"
                 role="group"
                 aria-label="تاریخچه نسخه‌ها"
-                className="absolute right-0 mt-1.5 w-72 bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
+                className="absolute right-0 mt-1.5 w-72 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto bg-[#12151d] border border-white/10 rounded-xl shadow-2xl shadow-black/50 p-2 z-30 space-y-1"
               >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-white/[0.07]">
                   تاریخچه نسخه‌های پایپ‌لاین
@@ -729,6 +778,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             )
                           )
                             return;
+                          refitPendingRef.current = true;
                           onRestoreSnapshot(snap.version);
                           setShowHistoryPopover(false);
                         }}
@@ -746,7 +796,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* Right Controls: MiniMap Toggle, Auto-layout, Save Snapshot, Validation Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span role="status" className="text-xs text-emerald-300 font-medium">{saveToast}</span>
           <button
             type="button"
@@ -760,7 +810,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             title="نمایش یا مخفی‌سازی نقشه کوچک بوم (کلید میانبر M)"
           >
             <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>نقشه کوچک</span>
+            <span className="sr-only sm:not-sr-only">نقشه کوچک</span>
           </button>
 
           <button
@@ -768,17 +818,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onClick={handleAutoArrange}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap"
           >
-            <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
-            <span>چیدمان خودکار</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">چیدمان خودکار</span>
           </button>
 
           <button
             type="button"
             onClick={triggerSaveSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-md transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-200 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-md transition-colors whitespace-nowrap"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>ذخیره نسخه</span>
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">ذخیره نسخه</span>
           </button>
 
           <button
@@ -967,7 +1017,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 setSelectedNodeId(null);
               }}
               fitView
-              fitViewOptions={FIT_VIEW_OPTIONS}
+              fitViewOptions={initialFitViewOptions}
               minZoom={0.35}
               maxZoom={1.5}
               proOptions={PRO_OPTIONS}
@@ -977,9 +1027,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
               {showMiniMap && (
                 <MiniMap
                   position="bottom-right"
-                  nodeStrokeColor="#94a3b8"
-                  nodeColor="#f8fafc"
-                  maskColor="rgba(241, 245, 249, 0.75)"
+                  bgColor="#0f1219"
+                  nodeStrokeColor="rgba(56, 189, 248, 0.45)"
+                  nodeColor="#2a3040"
+                  maskColor="rgba(11, 13, 18, 0.7)"
                 />
               )}
             </ReactFlow>
@@ -1063,7 +1114,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   : 'text-slate-200 active:bg-white/[0.1]'
               }`}
             >
-              پالت
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Shapes className="w-4 h-4" aria-hidden="true" />
+                پالت
+              </span>
             </button>
             <button
               type="button"
@@ -1078,7 +1132,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   : 'text-slate-200 active:bg-white/[0.1]'
               }`}
             >
-              بازرس
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                بازرس
+              </span>
             </button>
             <button
               type="button"
@@ -1090,7 +1147,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   : 'text-slate-200 active:bg-white/[0.1]'
               }`}
             >
-              اتصال
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <Link2 className="w-4 h-4" aria-hidden="true" />
+                وصل گره‌ها
+              </span>
             </button>
           </div>
         </div>

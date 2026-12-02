@@ -54,7 +54,7 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
       </button>
 
       {/* Zone 2: Navigation */}
-      <nav ref={navRef} aria-label="ناوبری اصلی" className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto -mx-1 px-1 scrollbar-none">
+      <nav ref={navRef} aria-label="ناوبری اصلی" className="flex min-w-0 items-center gap-0.5 sm:gap-1 overflow-x-auto -mx-1 px-1 scrollbar-none [mask-image:linear-gradient(to_left,transparent,black_20px,black_calc(100%-20px),transparent)] md:[mask-image:none]">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -100,10 +100,11 @@ export const TopNav: React.FC<TopNavProps> = ({ activeTab, onSelectTab, onOpenDe
         <button
           type="button"
           onClick={onOpenDeploy}
+          aria-label="استقرار روی کلودفلر"
           className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0D12] active:scale-[0.98]"
         >
           <Rocket className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">استقرار روی کلودفلر</span>
+          <span className="hidden sm:inline" aria-hidden="true">استقرار روی کلودفلر</span>
         </button>
       </div>
     </header>

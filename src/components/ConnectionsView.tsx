@@ -240,9 +240,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
       <div className="mx-auto w-full max-w-6xl px-5 py-9 sm:px-6">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500">
-              Workspace connections
-            </span>
+            <span className="text-xs font-medium text-slate-400">فضای کار</span>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">اتصال‌ها</h1>
             <p className="mt-1.5 max-w-xl text-sm leading-6 text-slate-400">
               حساب گیت‌هاب، مخزن نگه‌داری ورک‌فلو و توکن کلودفلر — همه از همین صفحه.
